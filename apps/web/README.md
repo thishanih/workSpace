@@ -1,11 +1,22 @@
 # Todo Web
 
-This is the React web workspace in the pnpm monorepo. Its folder structure is a
-scaffold; application features are not implemented yet.
+This React, Vite, and TypeScript app uses Tailwind CSS and shadcn/ui. It is
+configured with React Router, TanStack Query, Zustand, Axios, React Hook Form,
+and Yup validation.
 
-Dependencies are declared in `package.json` but have not been installed. After
-the workspace dependency setup is approved, run `pnpm install` at the repository
-root and start this app with `pnpm --filter @todo/web dev`.
+Install the workspace dependencies from the repository root with `pnpm install`,
+then start the app with `pnpm --filter @todo/web dev`.
 
 Use `.env.local` for local Vite variables. Only variables prefixed with `VITE_`
 are exposed to browser code; never place secrets in frontend environment files.
+The Axios client in `src/helpers/api-client.ts` reads the `accessToken` cookie
+and attaches it as a bearer token. Do not store refresh tokens in JavaScript-
+readable cookies.
+
+Run the end-to-end smoke test with `pnpm --filter @todo/web test:e2e`. On a new
+machine, install its browser once with
+`pnpm --filter @todo/web exec playwright install chromium`.
+
+Run `pnpm --filter @todo/web format` to format the web workspace or
+`pnpm --filter @todo/web format:check` to verify formatting. The Husky
+pre-commit hook checks formatting, the production build, and Playwright tests.
