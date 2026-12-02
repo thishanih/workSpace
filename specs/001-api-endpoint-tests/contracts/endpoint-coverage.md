@@ -1,5 +1,7 @@
 # Endpoint Coverage Contract
 
+Test file paths in this matrix are relative to `apps/api/`.
+
 All paths start with `/api`. The scenarios below map each application endpoint
 to concrete tests. For every protected endpoint, the authentication-matrix
 test is parameterized for missing and invalid credentials and verifies that

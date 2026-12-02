@@ -1,101 +1,98 @@
-# Workspace API
+# Todo Monorepo
 
-A FastAPI todo API with MongoDB persistence, JWT authentication, todos, comments,
-and activity history.
+This repository contains a FastAPI/MongoDB API and a React web application in
+separate workspaces. The API remains behaviorally unchanged; shared tooling and
+container orchestration live at the repository root.
 
 ## Project structure
 
 ```text
 todo-api/
-├── app/
-│   ├── core/
-│   │   ├── config.py
-│   │   ├── security.py
-│   │   ├── database.py
-│   │   └── exceptions.py
-│   ├── middleware/
-│   │   ├── auth.py
-│   │   ├── rate_limit.py
-│   │   └── error_handler.py
-│   ├── dependencies/
-│   │   ├── auth.py
-│   │   └── database.py
-│   ├── modules/
-│   │   ├── auth/
-│   │   │   ├── router.py
-│   │   │   ├── controller.py
-│   │   │   ├── service.py
-│   │   │   ├── schemas.py
-│   │   │   └── models.py
-│   │   ├── health/
-│   │   │   └── router.py
-│   │   ├── users/
-│   │   │   ├── router.py
-│   │   │   ├── controller.py
-│   │   │   ├── service.py
-│   │   │   ├── schemas.py
-│   │   │   └── models.py
-│   │   ├── todos/
-│   │   │   ├── router.py
-│   │   │   ├── controller.py
-│   │   │   ├── service.py
-│   │   │   ├── schemas.py
-│   │   │   └── models.py
-│   │   ├── comments/
-│   │   │   ├── router.py
-│   │   │   ├── controller.py
-│   │   │   ├── service.py
-│   │   │   ├── schemas.py
-│   │   │   └── models.py
-│   │   └── activities/
-│   │       ├── router.py
-│   │       ├── controller.py
-│   │       ├── service.py
-│   │       ├── schemas.py
-│   │       └── models.py
-│   ├── utils/
-│   │   ├── ids.py
-│   │   ├── response.py
-│   │   └── pagination.py
-│   ├── routers/
-│   │   └── api.py
-│   └── main.py
-├── tests/
-│   ├── unit/
-│   └── integration/
-├── .env
-├── .env.example
-├── .gitignore
-├── requirements.txt
-└── README.md
+├── apps/
+│   ├── api/
+│   │   ├── app/
+│   │   ├── tests/
+│   │   ├── .env                 # Local API secrets; ignored by Git
+│   │   ├── .env.example
+│   │   ├── Dockerfile
+│   │   ├── package.json
+│   │   ├── requirements.txt
+│   │   ├── requirements-dev.txt
+│   │   └── pyproject.toml
+│   └── web/
+│       ├── src/
+│       │   ├── app/
+│       │   ├── components/
+│       │   ├── features/
+│       │   ├── hooks/
+│       │   ├── lib/
+│       │   ├── services/
+│       │   ├── stores/
+│       │   └── types/
+│       ├── .env.example
+│       ├── package.json
+│       └── vite.config.ts
+├── packages/
+│   ├── eslint-config/
+│   ├── shared-types/
+│   └── typescript-config/
+├── .github/workflows/ci.yml
+├── .pre-commit-config.yaml      # Central hook; API and web checks are separate
+├── docker-compose.yml
+├── package.json
+├── pnpm-workspace.yaml
+└── turbo.json
 ```
 
 ## Run locally
 
-Create and activate a virtual environment, then install the development
+Create and activate a virtual environment, then install the API development
 dependencies:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
+python -m pip install -r apps/api/requirements-dev.txt
 ```
 
-Run MongoDB locally, then configure the app:
+Configure the API and web environments separately. The API reads
+`apps/api/.env`; the Vite web app reads `apps/web/.env.local`.
 
 ```bash
-cp .env.example .env
+test -e apps/api/.env || cp apps/api/.env.example apps/api/.env
+test -e apps/web/.env.local || cp apps/web/.env.example apps/web/.env.local
 ```
 
-Set `JWT_SECRET_KEY` in `.env` to a private random value with at least 32
-characters. Install dependencies and start the development server:
+These commands preserve existing local values and create the files only when
+they do not already exist.
+
+Set `JWT_SECRET_KEY` in `apps/api/.env` to a private random value with at least
+32 characters. Keep real secrets in ignored local env files and never commit
+them. The API's Python environment is managed independently from the web
+workspace.
 
 ```bash
+cd apps/api
 uvicorn app.main:app --reload
 ```
 
 The health endpoint is available at `http://127.0.0.1:8000/api/health`. Interactive
 API docs are available at `http://127.0.0.1:8000/docs`.
+
+The web project and pnpm workspace manifests are structure/configuration only;
+JavaScript dependencies have not been installed. After explicitly setting up
+pnpm dependencies, start the web app with `pnpm --filter @todo/web dev`.
+
+## Docker Compose
+
+After creating `apps/api/.env` from the example, start MongoDB and the API with:
+
+```bash
+docker compose up --build
+```
+
+The API is available at `http://127.0.0.1:8000`; MongoDB data is stored in the
+named `mongo_data` volume.
 
 ## API endpoints
 
@@ -225,13 +222,14 @@ Keep specs focused on behavior rather than prescribing unnecessary
 implementation details. Record unresolved product decisions as open questions
 instead of silently choosing a behavior.
 
-## Run integration tests
+## Run API integration tests
 
 Integration tests use a fresh in-memory MongoDB mock per test and do not use
-ordinary database data. Install the development dependencies first. Run the
+ordinary database data. Install the API development dependencies first. Run the
 endpoint suite twice to verify it is repeatable:
 
 ```bash
+cd apps/api
 python -m pytest tests/integration
 python -m pytest tests/integration
 ```
@@ -239,6 +237,7 @@ python -m pytest tests/integration
 Run the complete test suite with:
 
 ```bash
+cd apps/api
 python -m pytest
 ```
 
@@ -250,17 +249,17 @@ for the scenarios mapped to each route.
 
 ## Checks before committing
 
-Install the Git hook once after installing the development dependencies:
+Install the Git hook from the repository root after installing the API
+development dependencies:
 
 ```bash
+python -m pip install -r apps/api/requirements-dev.txt
 python -m pre_commit install
 ```
 
-Before each commit, the hook formats and lints changed Python files with Ruff,
-then runs the test suite. Keep the virtual environment activated when committing
-so the hooks use the project's installed dependencies. Formatting and autofixable
-lint issues are corrected automatically; the commit is blocked if any checks
-still fail. To run all checks manually:
+The root pre-commit configuration separates API checks (Ruff format, Ruff lint,
+and pytest) from the dependency-free web structure check. Keep the root virtual
+environment activated when committing. To run all checks manually:
 
 ```bash
 python -m pre_commit run --all-files

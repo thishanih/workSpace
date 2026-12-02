@@ -3,9 +3,9 @@
 ## Prerequisites
 
 - Python and an activated project virtual environment with the existing
-  runtime and development dependencies installed (`requirements.txt` and
-  `requirements-dev.txt`).
-- Run from the repository root. Tests must use an isolated mock database, not
+  runtime and development dependencies installed from
+  `apps/api/requirements.txt` and `apps/api/requirements-dev.txt`.
+- Run commands from `apps/api/`. Tests must use an isolated mock database, not
   a development or production MongoDB database.
 
 ## Run and validate
@@ -13,6 +13,7 @@
 After implementation, run the focused endpoint suite twice:
 
 ```bash
+cd apps/api
 python -m pytest tests/integration
 python -m pytest tests/integration
 ```
@@ -25,6 +26,7 @@ authentication, and ownership tests.
 Run formatting, lint, and the existing full suite:
 
 ```bash
+cd apps/api
 python -m ruff format --check .
 python -m ruff check .
 python -m pytest

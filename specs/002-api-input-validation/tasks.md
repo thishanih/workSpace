@@ -2,6 +2,8 @@
 
 **Input**: Design documents from `/specs/002-api-input-validation/`
 
+**Working Directory**: Run Python test commands from `apps/api/`; source and test paths below are relative to that workspace.
+
 **Prerequisites**: `plan.md`, `spec.md`, `research.md`, `data-model.md`, `contracts/request-validation.md`
 
 **Tests**: Integration tests are required by SC-001 and SC-003 in `spec.md`.
@@ -25,7 +27,7 @@
 
 **Goal**: Reject invalid body, query, and applicable path inputs before an operation can change data, while retaining established 401/404 behavior.
 
-**Independent Test**: Run `python -m pytest tests/integration/test_request_validation.py tests/integration/test_pagination.py`; invalid values return 422 or the established auth/resource error, and invalid create/update requests leave stored data unchanged.
+**Independent Test**: From `apps/api/`, run `python -m pytest tests/integration/test_request_validation.py tests/integration/test_pagination.py`; invalid values return 422 or the established auth/resource error, and invalid create/update requests leave stored data unchanged.
 
 ### Tests for User Story 1
 
@@ -46,7 +48,7 @@
 
 **Goal**: Ensure requests that satisfy the established API contract retain their prior outcomes, including defaults and partial updates.
 
-**Independent Test**: Run `python -m pytest tests/integration/test_request_validation_compatibility.py tests/integration/test_auth_endpoints.py tests/integration/test_todo_endpoints.py tests/integration/test_comment_endpoints.py tests/integration/test_user_endpoints.py tests/integration/test_activity_endpoints.py`; successful responses and effects match the existing API behavior.
+**Independent Test**: From `apps/api/`, run `python -m pytest tests/integration/test_request_validation_compatibility.py tests/integration/test_auth_endpoints.py tests/integration/test_todo_endpoints.py tests/integration/test_comment_endpoints.py tests/integration/test_user_endpoints.py tests/integration/test_activity_endpoints.py`; successful responses and effects match the existing API behavior.
 
 ### Tests for User Story 2
 
@@ -62,7 +64,7 @@
 
 **Goal**: Give clients safe, actionable details about invalid inputs without exposing submitted values or internal diagnostics.
 
-**Independent Test**: Run `python -m pytest tests/integration/test_validation_error_contract.py`; assert the response identifies input locations and reasons without including values, secrets, request bodies, or internal diagnostics.
+**Independent Test**: From `apps/api/`, run `python -m pytest tests/integration/test_validation_error_contract.py`; assert the response identifies input locations and reasons without including values, secrets, request bodies, or internal diagnostics.
 
 ### Tests for User Story 3
 
