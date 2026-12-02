@@ -6,14 +6,38 @@ from app.modules.activities.service import record_activity
 from app.modules.todos.models import COLLECTION_NAME
 from app.modules.todos.schemas import TodoCreate, TodoRead, TodoUpdate
 from app.utils.ids import parse_object_id
-from app.utils.pagination import paginate_collection
 from app.utils.response import serialize_document
 from bson import ObjectId
+from pymongo import DESCENDING
 from pymongo.database import Database
 
 
-def _todo_read(document: dict[str, Any]) -> TodoRead:
-    return TodoRead.model_validate(serialize_document(document))
+def _todo_reads(
+    database: Database,
+    documents: list[dict[str, Any]],
+) -> list[TodoRead]:
+    assignee_ids = {
+        ObjectId(document["assignee_id"])
+        for document in documents
+        if document.get("assignee_id")
+    }
+    assignees = {
+        str(user["_id"]): {"id": str(user["_id"]), "name": user["name"]}
+        for user in database["users"].find(
+            {"_id": {"$in": list(assignee_ids)}},
+            {"name": 1},
+        )
+    }
+    results = []
+    for document in documents:
+        todo = serialize_document(document)
+        todo["assignee"] = assignees.get(todo.get("assignee_id"))
+        results.append(TodoRead.model_validate(todo))
+    return results
+
+
+def _todo_read(database: Database, document: dict[str, Any]) -> TodoRead:
+    return _todo_reads(database, [document])[0]
 
 
 def get_owned_todo(
@@ -24,6 +48,23 @@ def get_owned_todo(
     object_id: ObjectId = parse_object_id(todo_id, "Todo")
     document = database[COLLECTION_NAME].find_one(
         {"_id": object_id, "owner_id": owner_id}
+    )
+    if document is None:
+        raise AppError(404, "Todo not found.")
+    return document
+
+
+def get_accessible_todo(
+    database: Database,
+    todo_id: str,
+    user_id: str,
+) -> dict[str, Any]:
+    object_id: ObjectId = parse_object_id(todo_id, "Todo")
+    document = database[COLLECTION_NAME].find_one(
+        {
+            "_id": object_id,
+            "$or": [{"owner_id": user_id}, {"assignee_id": user_id}],
+        }
     )
     if document is None:
         raise AppError(404, "Todo not found.")
@@ -55,7 +96,7 @@ def create_todo(
         entity_id=todo_id,
         summary=f"Created todo: {payload.title}",
     )
-    return _todo_read(document)
+    return _todo_read(database, document)
 
 
 def list_todos(
@@ -64,30 +105,45 @@ def list_todos(
     page: int,
     page_size: int,
 ) -> dict[str, Any]:
-    return paginate_collection(
-        database[COLLECTION_NAME],
-        {"owner_id": owner_id},
-        page,
-        page_size,
-        _todo_read,
+    collection = database[COLLECTION_NAME]
+    query = {"$or": [{"owner_id": owner_id}, {"assignee_id": owner_id}]}
+    offset = (page - 1) * page_size
+    documents = list(
+        collection.find(query)
+        .sort("created_at", DESCENDING)
+        .skip(offset)
+        .limit(page_size)
     )
+    return {
+        "items": _todo_reads(database, documents),
+        "page": page,
+        "page_size": page_size,
+        "total": collection.count_documents(query),
+    }
 
 
 def read_todo(database: Database, todo_id: str, owner_id: str) -> TodoRead:
-    return _todo_read(get_owned_todo(database, todo_id, owner_id))
+    return _todo_read(database, get_accessible_todo(database, todo_id, owner_id))
 
 
 def update_todo(
     database: Database,
     todo_id: str,
-    owner_id: str,
+    actor_id: str,
     payload: TodoUpdate,
+    is_admin: bool,
 ) -> TodoRead:
-    document = get_owned_todo(database, todo_id, owner_id)
+    object_id: ObjectId = parse_object_id(todo_id, "Todo")
+    query: dict[str, Any] = {"_id": object_id}
+    if not is_admin:
+        query["owner_id"] = actor_id
+    document = database[COLLECTION_NAME].find_one(query)
+    if document is None:
+        raise AppError(404, "Todo not found.")
     changes = payload.model_dump(mode="json", exclude_unset=True)
     changes["updated_at"] = datetime.now(timezone.utc)
     database[COLLECTION_NAME].update_one(
-        {"_id": document["_id"], "owner_id": owner_id},
+        query,
         {"$set": changes},
     )
     updated = database[COLLECTION_NAME].find_one({"_id": document["_id"]})
@@ -95,15 +151,52 @@ def update_todo(
         raise RuntimeError("The todo disappeared during an update.")
     record_activity(
         database,
-        owner_id=owner_id,
-        actor_id=owner_id,
+        owner_id=document["owner_id"],
+        actor_id=actor_id,
         todo_id=todo_id,
         action="updated",
         entity_type="todo",
         entity_id=todo_id,
         summary=f"Updated todo: {updated['title']}",
     )
-    return _todo_read(updated)
+    return _todo_read(database, updated)
+
+
+def assign_todo(
+    database: Database,
+    todo_id: str,
+    assignee_id: str,
+    actor_id: str,
+) -> TodoRead:
+    todo_object_id = parse_object_id(todo_id, "Todo")
+    user_object_id = parse_object_id(assignee_id, "User")
+    user = database["users"].find_one({"_id": user_object_id})
+    if user is None:
+        raise AppError(404, "User not found.")
+
+    todo = database[COLLECTION_NAME].find_one({"_id": todo_object_id})
+    if todo is None:
+        raise AppError(404, "Todo not found.")
+
+    now = datetime.now(timezone.utc)
+    database[COLLECTION_NAME].update_one(
+        {"_id": todo_object_id},
+        {"$set": {"assignee_id": str(user_object_id), "updated_at": now}},
+    )
+    updated = database[COLLECTION_NAME].find_one({"_id": todo_object_id})
+    if updated is None:
+        raise RuntimeError("The todo disappeared during an assignment.")
+    record_activity(
+        database,
+        owner_id=todo["owner_id"],
+        actor_id=actor_id,
+        todo_id=todo_id,
+        action="assigned",
+        entity_type="todo",
+        entity_id=todo_id,
+        summary=f"Assigned todo to {user['email']}: {todo['title']}",
+    )
+    return _todo_read(database, updated)
 
 
 def delete_todo(database: Database, todo_id: str, owner_id: str) -> None:

@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.modules.users.models import COLLECTION_NAME
-from app.modules.users.schemas import UserRead, UserUpdate
+from app.modules.users.schemas import UserRead, UserRole, UserUpdate
 from bson import ObjectId
 from pymongo.database import Database
 
@@ -12,6 +12,7 @@ def get_user(user: dict[str, Any]) -> UserRead:
         id=str(user["_id"]),
         email=user["email"],
         name=user["name"],
+        role=user.get("role", UserRole.user),
         created_at=user["created_at"],
     )
 

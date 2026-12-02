@@ -1,7 +1,13 @@
 from typing import Any
 
-from app.modules.todos.schemas import TodoCreate, TodoRead, TodoUpdate
+from app.modules.todos.schemas import (
+    TodoAssigneeUpdate,
+    TodoCreate,
+    TodoRead,
+    TodoUpdate,
+)
 from app.modules.todos.service import (
+    assign_todo,
     create_todo,
     delete_todo,
     list_todos,
@@ -35,10 +41,20 @@ def get_todo(database: Database, todo_id: str, owner_id: str) -> TodoRead:
 def edit_todo(
     database: Database,
     todo_id: str,
-    owner_id: str,
+    actor_id: str,
     payload: TodoUpdate,
+    is_admin: bool,
 ) -> TodoRead:
-    return update_todo(database, todo_id, owner_id, payload)
+    return update_todo(database, todo_id, actor_id, payload, is_admin)
+
+
+def assign_todo_to_user(
+    database: Database,
+    todo_id: str,
+    actor_id: str,
+    payload: TodoAssigneeUpdate,
+) -> TodoRead:
+    return assign_todo(database, todo_id, payload.assignee_id, actor_id)
 
 
 def remove_todo(database: Database, todo_id: str, owner_id: str) -> None:
