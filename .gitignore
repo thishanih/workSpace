@@ -9,3 +9,5 @@ dist/
 .github/*
 !.github/workflows/
 !.github/workflows/**
+!.github/skills/
+!.github/skills/**

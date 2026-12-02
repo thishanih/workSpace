@@ -87,13 +87,6 @@
 
 ### Functional Requirements
 
-<!--
-  For features that add or change API endpoints, include a requirement and
-  acceptance criteria to update postman/todo-api.postman_collection.json with
-  the endpoint's method, URL, authentication, parameters, and request body as
-  applicable. Include a verification task for the updated request.
--->
-
 - **FR-001**: System MUST [specific capability, e.g., "allow users to create accounts"]
 - **FR-002**: System MUST [specific capability, e.g., "validate email addresses"]
 - **FR-003**: Users MUST be able to [key interaction, e.g., "reset their password"]
