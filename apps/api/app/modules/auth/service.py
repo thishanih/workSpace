@@ -16,7 +16,7 @@ from app.modules.auth.schemas import (
     RegisterRequest,
     TokenResponse,
 )
-from app.modules.users.schemas import UserRead
+from app.modules.users.schemas import UserRead, UserRole
 from bson import ObjectId
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
@@ -27,6 +27,7 @@ def _user_read(document: dict) -> UserRead:
         id=str(document["_id"]),
         email=document["email"],
         name=document["name"],
+        role=document.get("role", UserRole.user),
         created_at=document["created_at"],
     )
 
@@ -55,6 +56,7 @@ def register_user(database: Database, payload: RegisterRequest) -> TokenResponse
         "_id": user_id,
         "email": str(payload.email).lower(),
         "name": payload.name,
+        "role": UserRole.user.value,
         "password_hash": hash_password(payload.password),
         "created_at": now,
         "updated_at": now,
