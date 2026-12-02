@@ -17,6 +17,7 @@ export default defineConfig({
   webServer: {
     command: "pnpm exec vite --host 127.0.0.1",
     url: "http://127.0.0.1:5173",
+    env: { VITE_API_BASE_URL: "http://127.0.0.1:8000/api" },
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
   },

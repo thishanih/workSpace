@@ -10,8 +10,10 @@ then start the app with `pnpm --filter @todo/web dev`.
 Use `.env.local` for local Vite variables. Only variables prefixed with `VITE_`
 are exposed to browser code; never place secrets in frontend environment files.
 The Axios client in `src/helpers/api-client.ts` reads the `accessToken` cookie
-and attaches it as a bearer token. Do not store refresh tokens in JavaScript-
-readable cookies.
+and attaches it as a bearer token. The current API returns refresh tokens in
+JSON, so the client stores them in JavaScript-readable cookies to support token
+rotation. This is vulnerable to XSS; use backend-managed HttpOnly refresh
+cookies before deploying this authentication flow to production.
 
 Run the end-to-end smoke test with `pnpm --filter @todo/web test:e2e`. On a new
 machine, install its browser once with

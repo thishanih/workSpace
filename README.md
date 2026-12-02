@@ -57,6 +57,9 @@ python -m pip install -r apps/api/requirements-dev.txt
 
 Configure the API and web environments separately. The API reads
 `apps/api/.env`; the Vite web app reads `apps/web/.env.local`.
+By default, the API allows the local frontend origin
+`http://127.0.0.1:5173`. Set `CORS_ORIGINS` to a JSON array of trusted origins
+when deploying the frontend elsewhere.
 
 ```bash
 test -e apps/api/.env || cp apps/api/.env.example apps/api/.env

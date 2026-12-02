@@ -1,26 +1,35 @@
 import { create } from "zustand";
 
-export type TodoItem = {
-  id: string;
+export interface Todo {
+  id: number;
   title: string;
   completed: boolean;
-};
+}
 
-type TodoStore = {
-  todos: TodoItem[];
+interface TodoStore {
+  todos: Todo[];
   addTodo: (title: string) => void;
-  toggleTodo: (id: string) => void;
-};
+  toggleTodo: (id: number) => void;
+}
+
+let nextTodoId = 0;
 
 export const useTodoStore = create<TodoStore>((set) => ({
   todos: [],
-  addTodo: (title) =>
+  addTodo: (title) => {
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      return;
+    }
+
+    nextTodoId += 1;
     set((state) => ({
       todos: [
         ...state.todos,
-        { id: crypto.randomUUID(), title, completed: false },
+        { id: nextTodoId, title: trimmedTitle, completed: false },
       ],
-    })),
+    }));
+  },
   toggleTodo: (id) =>
     set((state) => ({
       todos: state.todos.map((todo) =>
