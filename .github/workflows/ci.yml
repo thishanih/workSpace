@@ -8,6 +8,15 @@ permissions:
   contents: read
 
 jobs:
+  web-structure:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate web workspace structure
+        run: bash scripts/check-web-structure.sh
+
   test:
     runs-on: ubuntu-latest
     env:
@@ -22,18 +31,22 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements-dev.txt
+          cache-dependency-path: apps/api/requirements-dev.txt
 
       - name: Install dependencies
+        working-directory: apps/api
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
 
       - name: Check lint
+        working-directory: apps/api
         run: ruff check .
 
       - name: Check formatting
+        working-directory: apps/api
         run: ruff format --check .
 
       - name: Run tests
+        working-directory: apps/api
         run: python -m pytest

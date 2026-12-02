@@ -1,19 +1,27 @@
 repos:
   - repo: local
     hooks:
-      - id: ruff-format
-        name: Format Python with Ruff
-        entry: .venv/bin/python -m ruff format
+      - id: api-ruff-format
+        name: API - format Python with Ruff
+        entry: .venv/bin/python -m ruff format --config apps/api/pyproject.toml
         language: system
         types: [python]
-      - id: ruff-check
-        name: Lint Python with Ruff
-        entry: .venv/bin/python -m ruff check --fix
+        files: ^apps/api/
+      - id: api-ruff-check
+        name: API - lint Python with Ruff
+        entry: .venv/bin/python -m ruff check --config apps/api/pyproject.toml --fix
         language: system
         types: [python]
-      - id: pytest
-        name: Run tests
-        entry: .venv/bin/python -m pytest
+        files: ^apps/api/
+      - id: api-pytest
+        name: API - run tests
+        entry: bash -c 'cd apps/api && ../../.venv/bin/python -m pytest'
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: web-structure
+        name: Web - validate project structure
+        entry: bash scripts/check-web-structure.sh
         language: system
         pass_filenames: false
         always_run: true

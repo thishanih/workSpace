@@ -7,6 +7,8 @@ description: "Implementation tasks for API endpoint test coverage"
 
 **Input**: Design documents from `specs/001-api-endpoint-tests/`
 
+**Working Directory**: Run Python test commands from `apps/api/`; source and test paths below are relative to that workspace.
+
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md),
 [data-model.md](data-model.md), [endpoint-coverage.md](contracts/endpoint-coverage.md),
 and [quickstart.md](quickstart.md)
