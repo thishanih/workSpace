@@ -1,0 +1,9 @@
+{
+  "name": "@todo/api",
+  "private": true,
+  "scripts": {
+    "dev": "uvicorn app.main:app --reload",
+    "lint": "ruff check .",
+    "test": "python -m pytest"
+  }
+}

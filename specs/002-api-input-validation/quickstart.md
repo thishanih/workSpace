@@ -12,6 +12,7 @@ This guide verifies request validation after implementation. The API's test suit
 Run the integration cases covering request validation, existing error behavior, and query bounds:
 
 ```bash
+cd apps/api
 python -m pytest \
   tests/integration/test_request_validation.py \
   tests/integration/test_validation_error_contract.py \
@@ -37,12 +38,14 @@ Expected outcomes:
 Run the full test suite:
 
 ```bash
+cd apps/api
 python -m pytest
 ```
 
 The repository recommends running the endpoint integration suite twice to verify repeatability:
 
 ```bash
+cd apps/api
 python -m pytest tests/integration
 python -m pytest tests/integration
 ```

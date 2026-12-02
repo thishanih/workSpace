@@ -12,11 +12,11 @@ Apply consistent validation across all existing input-bearing API operations whi
 
 **Language/Version**: Python; current workspace interpreter is 3.14.10. The repository does not declare a supported Python range.
 
-**Primary Dependencies**: FastAPI, Pydantic v2 APIs, PyMongo, and pytest; versions are managed in `requirements.txt` without upper bounds.
+**Primary Dependencies**: FastAPI, Pydantic v2 APIs, PyMongo, and pytest; versions are managed in `apps/api/requirements.txt` without upper bounds.
 
 **Storage**: MongoDB. Integration tests use an in-memory MongoDB mock.
 
-**Testing**: `python -m pytest`; focused API integration tests live under `tests/integration/`.
+**Testing**: `python -m pytest` from `apps/api/`; focused API integration tests live under `apps/api/tests/integration/`.
 
 **Target Platform**: ASGI web service run with Uvicorn. Deployment operating system is not specified.
 

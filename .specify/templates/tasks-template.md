@@ -13,12 +13,6 @@ description: "Task list template for feature implementation"
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
-For each story that adds or changes an API endpoint, include tasks to update
-`postman/todo-api.postman_collection.json` and verify the corresponding request
-against the implemented endpoint. Use the existing Postman MCP server when
-needed and available; do not make MCP availability a prerequisite for updating
-the repository collection.
-
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: Can run in parallel (different files, no dependencies)

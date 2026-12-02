@@ -1,4 +1,6 @@
 .env
+.env.*
+!.env.example
 .venv/
 __pycache__/
 *.py[cod]
@@ -6,6 +8,10 @@ __pycache__/
 venv/
 dist/
 *.egg-info/
+node_modules/
+.turbo/
 .github/*
 !.github/workflows/
 !.github/workflows/**
+!.github/skills/
+!.github/skills/**
