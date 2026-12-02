@@ -39,8 +39,19 @@ class TodoUpdate(BaseModel):
         return self
 
 
+class TodoAssigneeUpdate(BaseModel):
+    assignee_id: str = Field(min_length=1)
+
+
+class TodoAssigneeRead(BaseModel):
+    id: str
+    name: str
+
+
 class TodoRead(BaseModel):
     id: str
+    assignee_id: str | None = None
+    assignee: TodoAssigneeRead | None = None
     title: str
     description: str | None
     status: TodoStatus

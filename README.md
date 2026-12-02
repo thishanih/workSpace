@@ -110,7 +110,8 @@ requests require `Authorization: Bearer <access_token>`.
 | `GET` | `/todos` | List the current user's todos |
 | `POST` | `/todos` | Create a todo |
 | `GET` | `/todos/{todo_id}` | Read a todo |
-| `PATCH` | `/todos/{todo_id}` | Update a todo |
+| `PATCH` | `/todos/{todo_id}` | Update a todo (owners or admins) |
+| `PUT` | `/todos/{todo_id}/assignee` | Assign a todo to a user (admins only) |
 | `DELETE` | `/todos/{todo_id}` | Delete a todo and its comments |
 | `GET` | `/todos/{todo_id}/comments` | List comments |
 | `POST` | `/todos/{todo_id}/comments` | Add a comment |
@@ -120,9 +121,29 @@ requests require `Authorization: Bearer <access_token>`.
 | `GET` | `/activities/{activity_id}` | Read an activity |
 
 Todo status values are `pending`, `in_progress`, and `completed`. List endpoints
-accept `page` and `page_size` query parameters. Data access is scoped to the
-authenticated user. The built-in rate limiter is process-local; use a shared
-rate-limiting store if deploying multiple workers.
+accept `page` and `page_size` query parameters. Users can list and read todos
+they own or that are assigned to them. Only owners can delete todos; owners and
+admins can update them. Assignment and admin access require the authenticated
+user's `role` to be `admin`; new registrations always receive the `user` role.
+To provision an administrator, update that user's document in MongoDB, for
+example:
+
+```javascript
+db.users.updateOne(
+  { email: "admin@example.com" },
+  { $set: { role: "admin" } }
+)
+```
+
+List access remains scoped to owned and assigned todos. The built-in rate
+limiter is process-local; use a shared rate-limiting store if deploying
+multiple workers.
+
+The assignment endpoint accepts `{"assignee_id": "<user-id>"}` and returns the
+updated todo, including its `assignee_id` and an `assignee` summary with the
+user's `id` and `name`. List and read responses include the same summary for
+assigned todos; it is `null` when no user is assigned. The assignee must be an
+existing user. Invalid identifiers and missing users or todos return 404.
 
 ### Request validation errors
 
@@ -150,7 +171,7 @@ prompt. To make this API's requests available to the MCP server, import
 the collection's `baseUrl` variable to `http://127.0.0.1:8000`.
 
 The configured Postman workspace has a `Fast API` collection with requests and
-saved success-response examples for all 17 API endpoints above. The local
+saved success-response examples for all 18 API endpoints above. The local
 collection export is `postman/todo-api.postman_collection.json`. Token values
 in saved auth responses are placeholders, not valid credentials. Ask Copilot
 to inspect the `Fast API` collection with prompts such as:
@@ -168,11 +189,11 @@ collection. Include the Health Check request too.
 
 The collection includes requests for `GET /api/health`; register, login, and
 refresh under `/api/auth`; profile read and update under `/api/users/me`; list,
-create, read, update, and delete under `/api/todos`; list, create, update, and
-delete under `/api/todos/{todo_id}/comments`; and list and read under
-`/api/activities`. Run the requests from Postman after reviewing them. Register
-or log in first to populate the saved tokens, and create a todo before trying
-requests that use `todoId`.
+create, read, update, assign, and delete under `/api/todos`; list, create,
+update, and delete under `/api/todos/{todo_id}/comments`; and list and read
+under `/api/activities`. Run the requests from Postman after reviewing them.
+Register or log in first to populate the saved tokens, and create a todo before
+trying requests that use `todoId`.
 
 ## Spec-driven development
 

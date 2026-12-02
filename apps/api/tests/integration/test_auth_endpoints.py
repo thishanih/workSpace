@@ -18,7 +18,23 @@ def test_register_returns_user_and_token_pair(client: TestClient) -> None:
     assert payload["token_type"] == "bearer"
     assert payload["user"]["email"] == "register@example.com"
     assert payload["user"]["name"] == "Register User"
+    assert payload["user"]["role"] == "user"
     assert "password_hash" not in payload["user"]
+
+
+def test_registration_cannot_grant_admin_role(client: TestClient) -> None:
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": "self-promote@example.com",
+            "name": "Self Promote",
+            "password": "valid-password",
+            "role": "admin",
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["user"]["role"] == "user"
 
 
 def test_login_returns_user_and_token_pair(
