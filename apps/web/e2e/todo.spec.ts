@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 
 const validRefreshToken = "eyJhbGciOiJub25lIn0.eyJleHAiOjQxMDI0NDQ4MDB9.";
-
 const rotatedRefreshToken = "eyJhbGciOiJub25lIn0.eyJleHAiOjQxMzM5ODA4MDB9.";
 
 test("adds and completes a todo", async ({ page }) => {

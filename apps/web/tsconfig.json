@@ -2,7 +2,6 @@
   "extends": "../../packages/typescript-config/base.json",
   "compilerOptions": {
     "types": ["vite/client", "node"],
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     }
