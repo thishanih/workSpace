@@ -8,15 +8,16 @@ required_paths=(
   "apps/web/src/app/main.tsx"
   "apps/web/src/app/App.tsx"
   "apps/web/src/components/ui"
-  "apps/web/src/components/forms"
-  "apps/web/src/components/layout"
   "apps/web/src/features/auth"
   "apps/web/src/features/todos"
+  "apps/web/src/helpers"
   "apps/web/src/hooks"
-  "apps/web/src/lib"
+  "apps/web/src/interfaces"
+  "apps/web/src/layout"
+  "apps/web/src/reusable"
   "apps/web/src/services"
   "apps/web/src/stores"
-  "apps/web/src/types"
+  "apps/web/src/styles"
 )
 
 for path in "${required_paths[@]}"; do
