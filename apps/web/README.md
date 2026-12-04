@@ -15,6 +15,30 @@ JSON, so the client stores them in JavaScript-readable cookies to support token
 rotation. This is vulnerable to XSS; use backend-managed HttpOnly refresh
 cookies before deploying this authentication flow to production.
 
+## Frontend structure
+
+```text
+apps/web/
+├── src/
+│   ├── app/                  # App component and application entry point
+│   ├── assets/               # Images and other static assets
+│   ├── components/ui/        # Reusable UI primitives
+│   ├── features/
+│   │   ├── auth/             # Login page and authentication components
+│   │   └── todos/            # Todo page and feature UI
+│   ├── helpers/              # API client and cookie helpers
+│   ├── interfaces/           # Frontend data interfaces
+│   ├── layout/               # Shared and protected layouts
+│   ├── reusable/             # Shared constants and image utilities
+│   ├── services/             # API service functions
+│   ├── stores/               # Zustand state and slices
+│   └── styles/               # Global styles
+├── .env.example
+├── index.html
+├── package.json
+└── vite.config.ts
+```
+
 Run the end-to-end smoke test with `pnpm --filter @todo/web test:e2e`. On a new
 machine, install its browser once with
 `pnpm --filter @todo/web exec playwright install chromium`.
@@ -22,3 +46,6 @@ machine, install its browser once with
 Run `pnpm --filter @todo/web format` to format the web workspace or
 `pnpm --filter @todo/web format:check` to verify formatting. The Husky
 pre-commit hook checks formatting, the production build, and Playwright tests.
+
+See the repository [README](../../README.md) for monorepo setup and the
+[API README](../api/README.md) for backend structure and endpoint documentation.

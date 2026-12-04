@@ -1,8 +1,9 @@
 # Todo Monorepo
 
 This repository contains a FastAPI/MongoDB API and a React web application in
-separate workspaces. The API remains behaviorally unchanged; shared tooling and
-container orchestration live at the repository root.
+separate workspaces. Shared tooling and container orchestration live at the
+repository root. See the [API README](apps/api/README.md) and
+[web README](apps/web/README.md) for application-specific structure and details.
 
 ## Project structure
 
@@ -12,26 +13,19 @@ todo-api/
 │   ├── api/
 │   │   ├── app/
 │   │   ├── tests/
-│   │   ├── .env                 # Local API secrets; ignored by Git
 │   │   ├── .env.example
 │   │   ├── Dockerfile
-│   │   ├── package.json
 │   │   ├── requirements.txt
 │   │   ├── requirements-dev.txt
-│   │   └── pyproject.toml
+│   │   ├── pyproject.toml
+│   │   └── README.md
 │   └── web/
 │       ├── src/
-│       │   ├── app/
-│       │   ├── components/
-│       │   ├── features/
-│       │   ├── hooks/
-│       │   ├── lib/
-│       │   ├── services/
-│       │   ├── stores/
-│       │   └── types/
+│       ├── e2e/
 │       ├── .env.example
 │       ├── package.json
-│       └── vite.config.ts
+│       ├── vite.config.ts
+│       └── README.md
 ├── packages/
 │   ├── eslint-config/
 │   ├── shared-types/
@@ -39,6 +33,7 @@ todo-api/
 ├── .github/workflows/ci.yml
 ├── .pre-commit-config.yaml      # Central hook; API and web checks are separate
 ├── docker-compose.yml
+├── README.md
 ├── package.json
 ├── pnpm-workspace.yaml
 └── turbo.json
