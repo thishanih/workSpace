@@ -1,8 +1,9 @@
 # Todo Monorepo
 
 This repository contains a FastAPI/MongoDB API and a React web application in
-separate workspaces. The API remains behaviorally unchanged; shared tooling and
-container orchestration live at the repository root.
+separate workspaces. Shared tooling and container orchestration live at the
+repository root. See the [API README](apps/api/README.md) and
+[web README](apps/web/README.md) for application-specific structure and details.
 
 ## Project structure
 
@@ -12,26 +13,19 @@ todo-api/
 │   ├── api/
 │   │   ├── app/
 │   │   ├── tests/
-│   │   ├── .env                 # Local API secrets; ignored by Git
 │   │   ├── .env.example
 │   │   ├── Dockerfile
-│   │   ├── package.json
 │   │   ├── requirements.txt
 │   │   ├── requirements-dev.txt
-│   │   └── pyproject.toml
+│   │   ├── pyproject.toml
+│   │   └── README.md
 │   └── web/
 │       ├── src/
-│       │   ├── app/
-│       │   ├── components/
-│       │   ├── features/
-│       │   ├── hooks/
-│       │   ├── lib/
-│       │   ├── services/
-│       │   ├── stores/
-│       │   └── types/
+│       ├── e2e/
 │       ├── .env.example
 │       ├── package.json
-│       └── vite.config.ts
+│       ├── vite.config.ts
+│       └── README.md
 ├── packages/
 │   ├── eslint-config/
 │   ├── shared-types/
@@ -39,6 +33,7 @@ todo-api/
 ├── .github/workflows/ci.yml
 ├── .pre-commit-config.yaml      # Central hook; API and web checks are separate
 ├── docker-compose.yml
+├── README.md
 ├── package.json
 ├── pnpm-workspace.yaml
 └── turbo.json
@@ -57,6 +52,9 @@ python -m pip install -r apps/api/requirements-dev.txt
 
 Configure the API and web environments separately. The API reads
 `apps/api/.env`; the Vite web app reads `apps/web/.env.local`.
+By default, the API allows the local frontend origin
+`http://127.0.0.1:5173`. Set `CORS_ORIGINS` to a JSON array of trusted origins
+when deploying the frontend elsewhere.
 
 ```bash
 test -e apps/api/.env || cp apps/api/.env.example apps/api/.env

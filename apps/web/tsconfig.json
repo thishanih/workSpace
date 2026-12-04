@@ -1,7 +1,10 @@
 {
   "extends": "../../packages/typescript-config/base.json",
   "compilerOptions": {
-    "types": ["vite/client"]
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "vite.config.ts", "playwright.config.ts", "e2e"]
 }

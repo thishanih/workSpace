@@ -4,6 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     app_name: str = "Workspace API"
+    cors_origins: list[str] = ["http://127.0.0.1:5173"]
     mongo_uri: str = "mongodb://localhost:27017"
     mongo_database: str = "todo_api"
     jwt_secret_key: SecretStr = SecretStr("")

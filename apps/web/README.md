@@ -1,11 +1,51 @@
 # Todo Web
 
-This is the React web workspace in the pnpm monorepo. Its folder structure is a
-scaffold; application features are not implemented yet.
+This React, Vite, and TypeScript app uses Tailwind CSS and shadcn/ui. It is
+configured with React Router, TanStack Query, Zustand, Axios, React Hook Form,
+and Yup validation.
 
-Dependencies are declared in `package.json` but have not been installed. After
-the workspace dependency setup is approved, run `pnpm install` at the repository
-root and start this app with `pnpm --filter @todo/web dev`.
+Install the workspace dependencies from the repository root with `pnpm install`,
+then start the app with `pnpm --filter @todo/web dev`.
 
 Use `.env.local` for local Vite variables. Only variables prefixed with `VITE_`
 are exposed to browser code; never place secrets in frontend environment files.
+The Axios client in `src/helpers/api-client.ts` reads the `accessToken` cookie
+and attaches it as a bearer token. The current API returns refresh tokens in
+JSON, so the client stores them in JavaScript-readable cookies to support token
+rotation. This is vulnerable to XSS; use backend-managed HttpOnly refresh
+cookies before deploying this authentication flow to production.
+
+## Frontend structure
+
+```text
+apps/web/
+├── src/
+│   ├── app/                  # App component and application entry point
+│   ├── assets/               # Images and other static assets
+│   ├── components/ui/        # Reusable UI primitives
+│   ├── features/
+│   │   ├── auth/             # Login page and authentication components
+│   │   └── todos/            # Todo page and feature UI
+│   ├── helpers/              # API client and cookie helpers
+│   ├── interfaces/           # Frontend data interfaces
+│   ├── layout/               # Shared and protected layouts
+│   ├── reusable/             # Shared constants and image utilities
+│   ├── services/             # API service functions
+│   ├── stores/               # Zustand state and slices
+│   └── styles/               # Global styles
+├── .env.example
+├── index.html
+├── package.json
+└── vite.config.ts
+```
+
+Run the end-to-end smoke test with `pnpm --filter @todo/web test:e2e`. On a new
+machine, install its browser once with
+`pnpm --filter @todo/web exec playwright install chromium`.
+
+Run `pnpm --filter @todo/web format` to format the web workspace or
+`pnpm --filter @todo/web format:check` to verify formatting. The Husky
+pre-commit hook checks formatting, the production build, and Playwright tests.
+
+See the repository [README](../../README.md) for monorepo setup and the
+[API README](../api/README.md) for backend structure and endpoint documentation.
