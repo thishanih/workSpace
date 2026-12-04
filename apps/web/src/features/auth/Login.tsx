@@ -93,7 +93,7 @@ export default function Login() {
           <div className="mb-12 flex items-center gap-2 sm:mb-16 md:mb-24">
             <img src={MainLogo} alt="" className="h-20 object-contain" />
             <span className="text-2xl font-semibold text-neutral-900">
-              Steadi
+              WorkSpace
             </span>
           </div>
 
