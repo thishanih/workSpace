@@ -22,10 +22,12 @@ apps/web/
 ├── src/
 │   ├── app/                  # App component and application entry point
 │   ├── assets/               # Images and other static assets
-│   ├── components/ui/        # Reusable UI primitives
+│   ├── components/
+│   │   ├── common/           # Shared application dialogs
+│   │   └── ui/               # Reusable shadcn/ui primitives
 │   ├── features/
 │   │   ├── auth/             # Login page and authentication components
-│   │   └── todos/            # Todo page and feature UI
+│   │   └── todos/            # Todo page, UI, and API hooks
 │   ├── helpers/              # API client and cookie helpers
 │   ├── interfaces/           # Frontend data interfaces
 │   ├── layout/               # Shared and protected layouts
@@ -49,3 +51,15 @@ pre-commit hook checks formatting, the production build, and Playwright tests.
 
 See the repository [README](../../README.md) for monorepo setup and the
 [API README](../api/README.md) for backend structure and endpoint documentation.
+
+Todo API state is managed by TanStack Query hooks in
+`src/features/todos/hooks/useTodos.ts`: `useTodos` loads the list,
+`useCreateTodo` caches successful creations, `useUpdateTodo` applies
+optimistic edits and status changes with rollback on failure, and `useDeleteTodo`
+removes todos from the cache after successful deletion. Todo deletion requests
+use the reusable confirmation dialog in `src/components/common`. HTTP endpoint
+functions remain in `src/services/todo.service.ts`; the page owns modal state
+and user-facing mutation feedback.
+
+Each todo card has a white title area and a white body. The title area stays
+white when its status changes.
