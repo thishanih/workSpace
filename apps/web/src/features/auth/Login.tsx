@@ -121,7 +121,8 @@ export default function Login() {
                   autoComplete="email"
                   aria-invalid={Boolean(errors.email)}
                   aria-describedby={errors.email ? "email-error" : undefined}
-                  className="h-10 bg-background px-3"
+                  size="lg"
+                  className="bg-background"
                   {...register("email")}
                 />
                 {errors.email && (
@@ -149,7 +150,8 @@ export default function Login() {
                     aria-describedby={
                       errors.password ? "password-error" : undefined
                     }
-                    className="h-10 bg-background px-3 pr-12"
+                    size="lg"
+                    className="bg-background pr-12"
                     {...register("password")}
                   />
                   <Button
