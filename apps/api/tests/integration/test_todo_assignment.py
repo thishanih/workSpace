@@ -74,6 +74,48 @@ def test_authenticated_user_can_assign_todo_and_assignee_can_read_it(
     assert assigned_read.json()["creator"] == response.json()["creator"]
 
 
+def test_todo_patch_updates_and_clears_assignees(
+    client: TestClient,
+    register_user,
+    create_todo,
+) -> None:
+    owner = register_user("patch-assignment-owner@example.com")
+    first_assignee = register_user(
+        "patch-assignment-first@example.com", workspace_owner=owner
+    )
+    second_assignee = register_user(
+        "patch-assignment-second@example.com", workspace_owner=owner
+    )
+    headers = {"Authorization": f"Bearer {owner['access_token']}"}
+    todo = create_todo(owner["access_token"], title="Patch assignment")
+
+    assigned = client.patch(
+        f"/api/todos/{todo['id']}",
+        headers=headers,
+        json={
+            "assignee_ids": [
+                first_assignee["user"]["id"],
+                second_assignee["user"]["id"],
+            ]
+        },
+    )
+
+    assert assigned.status_code == 200, assigned.text
+    assert assigned.json()["assignees"] == [
+        {"id": first_assignee["user"]["id"], "name": first_assignee["user"]["name"]},
+        {"id": second_assignee["user"]["id"], "name": second_assignee["user"]["name"]},
+    ]
+
+    cleared = client.patch(
+        f"/api/todos/{todo['id']}",
+        headers=headers,
+        json={"assignee_ids": []},
+    )
+
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["assignees"] == []
+
+
 def test_authenticated_user_can_assign_multiple_users_and_each_can_read_todo(
     client: TestClient,
     register_user,

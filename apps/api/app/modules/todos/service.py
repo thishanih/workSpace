@@ -221,25 +221,66 @@ def update_todo(
     if document is None:
         raise AppError(404, "Todo not found.")
     changes = payload.model_dump(mode="json", exclude_unset=True)
+    requested_assignee_ids = changes.pop("assignee_ids", None)
+    assignments_changed = False
+    assignee_users: dict[str, dict[str, Any]] = {}
+    normalized_assignee_ids: list[str] = []
+    if requested_assignee_ids is not None:
+        normalized_assignee_ids, assignee_users = _resolve_assignees(
+            database, requested_assignee_ids, workspace_id
+        )
+        current_assignee_ids = list(
+            dict.fromkeys(
+                [
+                    *document.get("assignee_ids", []),
+                    *([document["assignee_id"]] if document.get("assignee_id") else []),
+                ]
+            )
+        )
+        assignments_changed = current_assignee_ids != normalized_assignee_ids
+        changes["assignee_ids"] = normalized_assignee_ids
     changes["updated_at"] = datetime.now(timezone.utc)
+    update = {"$set": changes}
+    if requested_assignee_ids is not None:
+        update["$unset"] = {"assignee_id": ""}
     database[COLLECTION_NAME].update_one(
         query,
-        {"$set": changes},
+        update,
     )
     updated = database[COLLECTION_NAME].find_one(query)
     if updated is None:
         raise RuntimeError("The todo disappeared during an update.")
-    record_activity(
-        database,
-        workspace_id=workspace_id,
-        owner_id=document["owner_id"],
-        actor_id=actor_id,
-        todo_id=todo_id,
-        action="updated",
-        entity_type="todo",
-        entity_id=todo_id,
-        summary=f"Updated todo: {updated['title']}",
-    )
+    if changes.keys() - {"updated_at", "assignee_ids"}:
+        record_activity(
+            database,
+            workspace_id=workspace_id,
+            owner_id=document["owner_id"],
+            actor_id=actor_id,
+            todo_id=todo_id,
+            action="updated",
+            entity_type="todo",
+            entity_id=todo_id,
+            summary=f"Updated todo: {updated['title']}",
+        )
+    if assignments_changed:
+        if normalized_assignee_ids:
+            assigned_emails = ", ".join(
+                assignee_users[user_id]["email"] for user_id in normalized_assignee_ids
+            )
+            summary = f"Assigned todo to {assigned_emails}: {updated['title']}"
+        else:
+            summary = f"Cleared assignees for todo: {updated['title']}"
+        record_activity(
+            database,
+            workspace_id=workspace_id,
+            owner_id=document["owner_id"],
+            actor_id=actor_id,
+            todo_id=todo_id,
+            action="assigned",
+            entity_type="todo",
+            entity_id=todo_id,
+            summary=summary,
+        )
     return _todo_read(database, updated, workspace_id)
 
 

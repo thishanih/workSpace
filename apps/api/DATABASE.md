@@ -18,6 +18,12 @@ database.
 | `created_at` | date | Creation time in UTC |
 | `updated_at` | date | Last update time in UTC |
 
+Public registration creates an `active` workspace and makes the registering
+user its `owner`. An owner or admin can add `user` or `admin` members to that
+workspace. Owners control workspace status: `deactivated` blocks normal access
+until an owner reactivates it, and `deleted` is a soft-delete that cannot be
+reversed through the API.
+
 ### `users`
 
 | Field | BSON type | Description |
@@ -95,9 +101,15 @@ the API also checks the expiration time when consuming a token.
 
 ### `schema_migrations`
 
-The legacy workspace migration stores a marker with the selected owner and
-workspace IDs, allowing it to resume after interruption. See the
-[migration instructions](README.md#migrating-existing-data).
+| Field | BSON type | Description |
+| --- | --- | --- |
+| `_id` | string | Migration identifier (`legacy-workspace-v1`) |
+| `workspace_id` | string | ID of the shared legacy workspace |
+| `owner_id` | string | ID of the selected workspace owner |
+| `completed_at` | date | Completion time in UTC; absent while migration is incomplete |
+
+The marker allows the legacy workspace migration to resume after interruption
+with the same owner. See the [migration instructions](README.md#migrating-existing-data).
 
 ## Indexes
 
@@ -110,12 +122,18 @@ workspace IDs, allowing it to resume after interruption. See the
 | `comments` | `(workspace_id, todo_id, created_at DESC)` | Todo comment listings |
 | `activities` | `(workspace_id, owner_id, created_at DESC)` | Owner activity listings |
 
+Existing deployments may also retain indexes from earlier versions; the
+application creates the indexes above but does not remove older indexes.
+
 ## Relationships and behavior
 
 ```mermaid
 erDiagram
     WORKSPACES ||--o{ USERS : contains
     WORKSPACES ||--o{ TODOS : contains
+    WORKSPACES ||--o{ COMMENTS : contains
+    WORKSPACES ||--o{ ACTIVITIES : contains
+    WORKSPACES ||--o{ REFRESH_TOKENS : contains
     USERS ||--o{ TODOS : owns
     USERS }o--o{ TODOS : assigned_to
     TODOS ||--o{ COMMENTS : has
@@ -135,6 +153,7 @@ records a deletion activity. Activity documents are retained independently.
 - [Database connection and indexes](app/core/database.py)
 - [Database settings](app/core/config.py)
 - [User and authentication persistence](app/modules/auth/service.py)
+- [Workspace persistence and lifecycle](app/modules/workspaces/service.py)
 - [Todo persistence](app/modules/todos/service.py)
 - [Comment persistence](app/modules/comments/service.py)
 - [Activity persistence](app/modules/activities/service.py)

@@ -39,10 +39,12 @@ export interface TodoListResponse {
 export interface CreateTodoInput {
   title: string;
   description?: string | null;
+  assignee_ids?: string[];
 }
 
 export interface UpdateTodoInput {
   title?: string;
   description?: string | null;
   status?: TodoStatus;
+  assignee_ids?: string[];
 }

@@ -4,6 +4,9 @@ The backend is a FastAPI service backed by MongoDB. The application is created
 in `app/main.py`; routers are collected in `app/routers/api.py` and mounted
 under `/api`.
 
+See [DATABASE.md](DATABASE.md) for collection fields, indexes, workspace
+relationships, and migration details.
+
 ## Backend structure
 
 ```text

@@ -53,24 +53,37 @@ export default function TodoPage() {
     });
   };
 
-  const handleUpdateTodo = (input: CreateTodoInput) => {
+  const handleUpdateTodo = async (input: CreateTodoInput) => {
     if (!editingTodo || updateTodo.isPending) {
       return;
     }
 
     setEditError(null);
-    updateTodo.mutate(
-      { todoId: editingTodo.id, input },
-      {
-        onSuccess: () => {
-          setEditingTodo(null);
-          setEditError(null);
-        },
-        onError: () => {
-          setEditError("Could not save todo changes. Please try again.");
-        },
-      },
-    );
+    const { assignee_ids = [], ...todoFields } = input;
+    const existingAssigneeIds = editingTodo.assignees
+      .map((assignee) => assignee.id)
+      .sort();
+    const nextAssigneeIds = [...assignee_ids].sort();
+    const assignmentsChanged =
+      existingAssigneeIds.length !== nextAssigneeIds.length ||
+      existingAssigneeIds.some((id, index) => id !== nextAssigneeIds[index]);
+    const updateInput = {
+      ...todoFields,
+      ...(assignmentsChanged ? { assignee_ids: nextAssigneeIds } : {}),
+    };
+
+    try {
+      if (Object.keys(updateInput).length > 0) {
+        await updateTodo.mutateAsync({
+          todoId: editingTodo.id,
+          input: updateInput,
+        });
+      }
+      setEditingTodo(null);
+      setEditError(null);
+    } catch {
+      setEditError("Could not save todo changes. Please try again.");
+    }
   };
 
   const handleTodoFormSubmit = (input: CreateTodoInput) => {

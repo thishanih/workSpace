@@ -19,6 +19,11 @@ class UserRead(BaseModel):
     created_at: datetime
 
 
+class UserSummary(BaseModel):
+    id: str
+    name: str
+
+
 class UserUpdate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 

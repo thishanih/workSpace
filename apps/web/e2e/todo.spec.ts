@@ -2,6 +2,14 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 
 const validRefreshToken = "eyJhbGciOiJub25lIn0.eyJleHAiOjQxMDI0NDQ4MDB9.";
 const rotatedRefreshToken = "eyJhbGciOiJub25lIn0.eyJleHAiOjQxMzM5ODA4MDB9.";
+const workspaceUsers = [
+  { id: "user-1", name: "Todo User" },
+  { id: "user-2", name: "Assignee User" },
+  ...Array.from({ length: 10 }, (_, index) => ({
+    id: `user-${index + 3}`,
+    name: `Workspace Member ${index + 3}`,
+  })),
+];
 
 type TodoAssigneeFixture = { id: string; name: string };
 type TodoAssigneeInput = TodoAssigneeFixture | TodoAssigneeFixture[] | null;
@@ -85,12 +93,14 @@ async function mockTodoApi(
       const input = request.postDataJSON() as {
         title: string;
         description?: string | null;
+        assignee_ids?: string[];
       };
       const created = makeTodo(
         `todo-${todos.length + 1}`,
         input.title,
         "pending",
         input.description ?? null,
+        workspaceUsers.filter((user) => input.assignee_ids?.includes(user.id)),
       );
       todos.push(created);
       await fulfillJson(route, 201, created);
@@ -112,8 +122,14 @@ async function mockTodoApi(
 
       const input = request.postDataJSON() as Partial<
         Pick<TodoFixture, "title" | "description" | "status">
-      >;
-      Object.assign(todo, input);
+      > & { assignee_ids?: string[] };
+      const { assignee_ids: assigneeIds, ...todoFields } = input;
+      Object.assign(todo, todoFields);
+      if (assigneeIds !== undefined) {
+        todo.assignees = workspaceUsers.filter((user) =>
+          assigneeIds.includes(user.id),
+        );
+      }
       todo.updated_at = "2026-12-04T00:00:00Z";
       await fulfillJson(route, 200, todo);
       return;
@@ -148,8 +164,12 @@ async function openAuthenticatedDashboard(page: Page) {
       email: "user@example.com",
       name: "Todo User",
       role: "user",
+      workspace_id: "workspace-1",
       created_at: "2026-12-01T00:00:00Z",
     });
+  });
+  await page.route("**/api/users", async (route) => {
+    await fulfillJson(route, 200, workspaceUsers);
   });
 
   await page.goto("/login");
@@ -304,6 +324,103 @@ test("loads todos, creates a todo, and persists a dragged status change", async 
     "background-color",
     titleBackgroundColor,
   );
+});
+
+test("creates and edits todos with selected workspace assignees", async ({
+  page,
+}) => {
+  const todos: TodoFixture[] = [];
+  const todoRequests: { method: string; url: string; body: unknown }[] = [];
+  page.on("request", (request) => {
+    if (
+      request.url().includes("/api/todos/") &&
+      ["PATCH", "PUT"].includes(request.method())
+    ) {
+      todoRequests.push({
+        method: request.method(),
+        url: request.url(),
+        body: request.postDataJSON(),
+      });
+    }
+  });
+  await mockTodoApi(page, todos);
+  await openAuthenticatedDashboard(page);
+
+  await page.getByRole("button", { name: "Add todo" }).click();
+  await page.getByLabel("Title").fill("Assigned from form");
+  await page.getByRole("combobox", { name: "Assign users" }).click();
+  const memberSelectContent = page.locator('[data-slot="select-content"]');
+  await expect(memberSelectContent).toBeVisible();
+  await page.getByRole("option", { name: "Todo User" }).click();
+  await page.getByRole("option", { name: "Assignee User" }).click();
+  await page.getByRole("option", { name: "Workspace Member 3" }).click();
+  const lastMemberOption = page.getByRole("option", {
+    name: "Workspace Member 12",
+  });
+  await lastMemberOption.scrollIntoViewIfNeeded();
+  expect(
+    await memberSelectContent.evaluate((content) => content.scrollTop),
+  ).toBeGreaterThan(0);
+  await lastMemberOption.click();
+  const titleHeight = await page
+    .getByLabel("Title")
+    .evaluate((input) => input.getBoundingClientRect().height);
+  const selectHeight = await page
+    .getByRole("combobox", { name: "Assign users" })
+    .evaluate((select) => select.getBoundingClientRect().height);
+  expect(selectHeight).toBeGreaterThan(titleHeight);
+  await page.getByRole("button", { name: "Create todo" }).click();
+
+  const card = page
+    .locator("article")
+    .filter({ hasText: "Assigned from form" });
+  await expect(card.getByRole("img", { name: "Todo User" })).toBeVisible();
+  await expect(card.getByRole("img", { name: "Assignee User" })).toBeVisible();
+  await expect(
+    card.getByRole("img", { name: "Workspace Member 3" }),
+  ).toBeVisible();
+  const additionalAssignee = card.getByRole("button", {
+    name: "1 additional assignee",
+  });
+  await additionalAssignee.hover();
+  await expect(
+    page.locator('[data-slot="tooltip-content"][data-open]'),
+  ).toHaveText("Workspace Member 12");
+  await card
+    .getByRole("button", { name: "Todo actions for Assigned from form" })
+    .click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+
+  const editDialog = page.getByRole("dialog", { name: "Edit todo" });
+  await editDialog.getByRole("combobox", { name: "Assign users" }).click();
+  await expect(page.getByRole("option", { name: "Todo User" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(
+    page.getByRole("option", { name: "Assignee User" }),
+  ).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("option", { name: "Assignee User" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+
+  await expect(card.getByRole("img", { name: "Todo User" })).toBeVisible();
+  await expect(card.getByRole("img", { name: "Assignee User" })).toHaveCount(0);
+  await expect(
+    card.getByRole("img", { name: "Workspace Member 12" }),
+  ).toBeVisible();
+  expect(
+    todoRequests.filter((request) => request.method === "PUT"),
+  ).toHaveLength(0);
+  expect(
+    todoRequests.find(
+      (request) =>
+        request.method === "PATCH" && request.url.endsWith("/todos/todo-1"),
+    )?.body,
+  ).toEqual({
+    title: "Assigned from form",
+    description: null,
+    assignee_ids: ["user-1", "user-12", "user-3"],
+  });
 });
 
 test("shows the assigned user and creation date in the todo card footer", async ({

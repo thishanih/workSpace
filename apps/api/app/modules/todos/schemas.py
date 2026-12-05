@@ -32,12 +32,20 @@ class TodoUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     status: TodoStatus | None = None
+    assignee_ids: list[str] = Field(default_factory=list)
 
     @field_validator("title", "status", mode="before")
     @classmethod
     def disallow_null_updates(cls, value: object) -> object:
         if value is None:
             raise ValueError("This field cannot be null.")
+        return value
+
+    @field_validator("assignee_ids")
+    @classmethod
+    def require_unique_assignees(cls, value: list[str]) -> list[str]:
+        if len({assignee_id.lower() for assignee_id in value}) != len(value):
+            raise ValueError("Assignee IDs must be unique.")
         return value
 
     @model_validator(mode="after")
