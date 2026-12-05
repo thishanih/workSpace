@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
 import { Button } from "@/components/ui/button";
+import LoadingPage from "@/components/common/LoadingPage";
 import { getCookie } from "@/helpers/cookies";
 import { TokenType } from "@/reusable/enum";
 import { useAppStore } from "@/stores";
@@ -56,13 +57,7 @@ const ProtectRoute = () => {
   return userInfoState?.id ? (
     <Outlet />
   ) : (
-    <div className="flex h-screen w-screen flex-col items-center justify-center">
-      <div className="bg-congress-blue-100 flex h-32 w-32 flex-col items-center justify-center rounded-full backdrop-blur-lg"></div>
-
-      <p className="text-secondary-text mt-4 text-base font-medium">
-        Loading data for your organization.
-      </p>
-    </div>
+    <LoadingPage message="Loading data for your organization." />
   );
 };
 

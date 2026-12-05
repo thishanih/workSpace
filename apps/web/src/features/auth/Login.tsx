@@ -75,7 +75,7 @@ export default function Login() {
       setCookie(TokenType.REFRESH_TOKEN, data.refresh_token);
       setUserInfo(data.user);
       toast.success("Login successful");
-      navigate("/dashboard");
+      navigate("/");
     },
     onError: (error: unknown) => {
       toast.error(getLoginErrorMessage(error));

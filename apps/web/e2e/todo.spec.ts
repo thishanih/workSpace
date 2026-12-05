@@ -157,7 +157,7 @@ async function openAuthenticatedDashboard(page: Page) {
     document.cookie = "accessToken=playwright-token; path=/; SameSite=Lax";
     document.cookie = `refreshToken=${refreshToken}; path=/; SameSite=Lax`;
   }, validRefreshToken);
-  await page.goto("/dashboard");
+  await page.goto("/");
 }
 
 test("searches todos by title or description", async ({ page }) => {
@@ -177,8 +177,13 @@ test("searches todos by title or description", async ({ page }) => {
   await openAuthenticatedDashboard(page);
 
   const search = page.getByRole("searchbox", { name: "Search todos" });
+  const addTodoButton = page.getByRole("button", { name: "Add todo" });
   const todoColumn = page.getByRole("region", { name: "To Do" });
   const inProgressColumn = page.getByRole("region", { name: "In Progress" });
+
+  await expect(search).toHaveCSS("height", "40px");
+  await expect(search).toHaveCSS("width", "256px");
+  await expect(addTodoButton).toHaveCSS("height", "40px");
 
   await search.fill("RELEASE");
   await expect.poll(() => searchRequests).toContain("RELEASE");
@@ -618,7 +623,7 @@ test("refreshes an expired access token before entering a protected route", asyn
     document.cookie = "accessToken=expired-access-token; path=/; SameSite=Lax";
     document.cookie = `refreshToken=${refreshToken}; path=/; SameSite=Lax`;
   }, validRefreshToken);
-  await page.goto("/dashboard");
+  await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "Todo" })).toBeVisible();
   await expect.poll(() => refreshedAuthorizationSeen).toBe(true);
@@ -632,10 +637,21 @@ test("refreshes an expired access token before entering a protected route", asyn
 test("redirects unauthenticated users from protected routes to login", async ({
   page,
 }) => {
-  await page.goto("/dashboard");
+  await page.goto("/");
 
   await expect(page).toHaveURL(/\/login$/);
   await expect(
     page.getByRole("heading", { name: "Login to your account" }),
   ).toBeVisible();
+});
+
+test("shows a not found page for unknown routes", async ({ page }) => {
+  await openAuthenticatedDashboard(page);
+  await page.goto("/missing-page");
+
+  await expect(
+    page.getByRole("heading", { name: "Page not found" }),
+  ).toBeVisible();
+  const backToHomeLink = page.getByRole("link", { name: "Back to home" });
+  await expect(backToHomeLink).toHaveAttribute("href", "/");
 });

@@ -134,8 +134,8 @@ export default function TodoPage() {
 
         <div className="flex items-end gap-2">
           <Input
-            size="sm"
             aria-label="Search todos"
+            className="w-36 sm:w-56 md:w-64"
             onChange={(event) => setSearchTerm(event.target.value)}
             placeholder="Search todos..."
             type="search"
