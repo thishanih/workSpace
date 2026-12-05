@@ -35,7 +35,9 @@ export default function HeaderBar() {
     try {
       await signOut();
     } catch {
-      toast.error("Could not revoke your session. You were signed out locally.");
+      toast.error(
+        "Could not revoke your session. You were signed out locally.",
+      );
     } finally {
       navigate("/login", { replace: true });
     }

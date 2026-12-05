@@ -654,7 +654,9 @@ test("revokes the refresh token when signing out", async ({ page }) => {
   });
 
   await openAuthenticatedDashboard(page);
-  await page.getByRole("button", { name: "Open account menu for Todo User" }).click();
+  await page
+    .getByRole("button", { name: "Open account menu for Todo User" })
+    .click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
 
   await expect(page).toHaveURL(/\/login$/);
