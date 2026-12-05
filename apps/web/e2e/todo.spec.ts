@@ -1,20 +1,135 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 const validRefreshToken = "eyJhbGciOiJub25lIn0.eyJleHAiOjQxMDI0NDQ4MDB9.";
 const rotatedRefreshToken = "eyJhbGciOiJub25lIn0.eyJleHAiOjQxMzM5ODA4MDB9.";
 
-test("adds and completes a todo", async ({ page }) => {
+type TodoFixture = {
+  id: string;
+  assignee_id: string | null;
+  assignee: { id: string; name: string } | null;
+  title: string;
+  description: string | null;
+  status: "pending" | "in_progress" | "completed";
+  created_at: string;
+  updated_at: string;
+};
+
+function makeTodo(
+  id: string,
+  title: string,
+  status: TodoFixture["status"],
+  description: string | null = null,
+): TodoFixture {
+  return {
+    id,
+    assignee_id: null,
+    assignee: null,
+    title,
+    description,
+    status,
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-01T00:00:00Z",
+  };
+}
+
+async function fulfillJson(route: Route, status: number, body: unknown) {
+  await route.fulfill({
+    status,
+    contentType: "application/json",
+    body: JSON.stringify(body),
+  });
+}
+
+async function mockTodoApi(
+  page: Page,
+  todos: TodoFixture[],
+  options: { failTodoUpdate?: boolean; failTodoDelete?: boolean } = {},
+) {
+  await page.route("**/api/todos**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+
+    if (request.method() === "GET") {
+      const currentPage = Number(url.searchParams.get("page") ?? "1");
+      const pageSize = Number(url.searchParams.get("page_size") ?? "20");
+      const start = (currentPage - 1) * pageSize;
+      await fulfillJson(route, 200, {
+        items: todos.slice(start, start + pageSize),
+        page: currentPage,
+        page_size: pageSize,
+        total: todos.length,
+      });
+      return;
+    }
+
+    if (request.method() === "POST") {
+      const input = request.postDataJSON() as {
+        title: string;
+        description?: string | null;
+      };
+      const created = makeTodo(
+        `todo-${todos.length + 1}`,
+        input.title,
+        "pending",
+        input.description ?? null,
+      );
+      todos.push(created);
+      await fulfillJson(route, 201, created);
+      return;
+    }
+
+    if (request.method() === "PATCH") {
+      if (options.failTodoUpdate) {
+        await fulfillJson(route, 500, { detail: "Unable to update todo." });
+        return;
+      }
+
+      const todoId = url.pathname.split("/").at(-1);
+      const todo = todos.find((item) => item.id === todoId);
+      if (!todo) {
+        await fulfillJson(route, 404, { detail: "Todo not found." });
+        return;
+      }
+
+      const input = request.postDataJSON() as Partial<
+        Pick<TodoFixture, "title" | "description" | "status">
+      >;
+      Object.assign(todo, input);
+      todo.updated_at = "2026-12-04T00:00:00Z";
+      await fulfillJson(route, 200, todo);
+      return;
+    }
+
+    if (request.method() === "DELETE") {
+      if (options.failTodoDelete) {
+        await fulfillJson(route, 500, { detail: "Unable to delete todo." });
+        return;
+      }
+
+      const todoId = url.pathname.split("/").at(-1);
+      const todoIndex = todos.findIndex((item) => item.id === todoId);
+      if (todoIndex === -1) {
+        await fulfillJson(route, 404, { detail: "Todo not found." });
+        return;
+      }
+
+      todos.splice(todoIndex, 1);
+      await route.fulfill({ status: 204, body: "" });
+      return;
+    }
+
+    await route.fallback();
+  });
+}
+
+async function openAuthenticatedDashboard(page: Page) {
   await page.route("**/api/users/me", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        id: "user-1",
-        email: "user@example.com",
-        name: "Todo User",
-        role: "user",
-        created_at: "2026-12-01T00:00:00Z",
-      }),
+    await fulfillJson(route, 200, {
+      id: "user-1",
+      email: "user@example.com",
+      name: "Todo User",
+      role: "user",
+      created_at: "2026-12-01T00:00:00Z",
     });
   });
 
@@ -24,23 +139,242 @@ test("adds and completes a todo", async ({ page }) => {
     document.cookie = `refreshToken=${refreshToken}; path=/; SameSite=Lax`;
   }, validRefreshToken);
   await page.goto("/dashboard");
+}
 
-  await expect(page.getByRole("heading", { name: "Todo" })).toBeVisible();
-  const input = page.getByLabel("New todo");
-  const addButton = page.getByRole("button", { name: "Add todo" });
+test("loads todos, creates a todo, and persists a dragged status change", async ({
+  page,
+}) => {
+  const todos = [
+    makeTodo("todo-1", "Draft todo", "pending", "A todo to move"),
+    makeTodo("todo-2", "Active todo", "in_progress"),
+    makeTodo("todo-3", "Finished todo", "completed"),
+  ];
+  await mockTodoApi(page, todos);
+  await openAuthenticatedDashboard(page);
+
+  await expect(
+    page.getByRole("heading", { name: "Todo", exact: true }),
+  ).toBeVisible();
+  const todoColumn = page.getByRole("region", { name: "To Do" });
+  const inProgressColumn = page.getByRole("region", { name: "In Progress" });
+  const completedColumn = page.getByRole("region", { name: "Completed" });
+  const draftCard = todoColumn
+    .locator("article")
+    .filter({ hasText: "Draft todo" });
+  const draftTitleBackground = draftCard.getByTestId("todo-title-background");
+  await expect(draftTitleBackground).toHaveCSS("background-image", "none");
+  await expect(draftTitleBackground).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+  await expect(draftCard).toHaveCSS("background-image", "none");
+  await expect(draftCard).toHaveCSS("background-color", "rgb(255, 255, 255)");
+
+  const columnBottom = await todoColumn.evaluate(
+    (column) => column.getBoundingClientRect().bottom,
+  );
+  const mainContentBottom = await page.getByRole("main").evaluate((main) => {
+    const mainStyle = window.getComputedStyle(main);
+    return (
+      main.getBoundingClientRect().bottom -
+      Number.parseFloat(mainStyle.paddingBottom)
+    );
+  });
+  expect(columnBottom).toBeCloseTo(mainContentBottom, 0);
+  await expect(todoColumn.getByText("Draft todo")).toBeVisible();
+  await expect(inProgressColumn.getByText("Active todo")).toBeVisible();
+  await expect(completedColumn.getByText("Finished todo")).toBeVisible();
+
+  const openAddTodoButton = page.getByRole("button", { name: "Add todo" });
+  await openAddTodoButton.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(10, 10);
+  await expect(dialog).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await openAddTodoButton.click();
+  await expect(dialog).toBeVisible();
+
+  const input = page.getByLabel("Title");
+  const createButton = page.getByRole("button", { name: "Create todo" });
 
   await input.fill("   ");
+  await createButton.click();
   await expect(page.getByRole("alert")).toHaveText("Enter a todo title.");
-  await expect(addButton).toBeDisabled();
 
   await input.fill("Playwright setup");
-  await expect(addButton).toBeEnabled();
-  await page.getByRole("button", { name: "Add todo" }).click();
+  await page.getByLabel(/Description/).fill("API-backed task");
+  await createButton.click();
+  await expect(dialog).toBeHidden();
 
-  const checkbox = page.getByRole("checkbox", { name: "Playwright setup" });
-  await expect(checkbox).toBeVisible();
-  await checkbox.check();
-  await expect(page.getByText("Playwright setup")).toHaveClass(/line-through/);
+  const newCard = page
+    .locator("article")
+    .filter({ hasText: "Playwright setup" });
+  await expect(todoColumn.getByText("Playwright setup")).toBeVisible();
+  await expect(newCard.getByText("API-backed task")).toBeVisible();
+  const titleBackground = newCard.getByTestId("todo-title-background");
+  await expect(titleBackground).toHaveCSS("background-image", "none");
+  await expect(titleBackground).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+  await expect(newCard).toHaveCSS("background-image", "none");
+  await expect(newCard).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  const titleBackgroundColor = await titleBackground.evaluate(
+    (title) => window.getComputedStyle(title).backgroundColor,
+  );
+
+  await newCard.dragTo(inProgressColumn, {
+    targetPosition: { x: 32, y: 64 },
+  });
+  await expect(inProgressColumn.getByText("Playwright setup")).toBeVisible();
+  const movedCard = inProgressColumn
+    .locator("article")
+    .filter({ hasText: "Playwright setup" });
+  await expect(movedCard.getByTestId("todo-title-background")).toHaveCSS(
+    "background-color",
+    titleBackgroundColor,
+  );
+  await page.reload();
+  const reloadedCard = page
+    .getByRole("region", { name: "In Progress" })
+    .locator("article")
+    .filter({ hasText: "Playwright setup" });
+  await expect(reloadedCard.getByText("Playwright setup")).toBeVisible();
+  await expect(reloadedCard.getByTestId("todo-title-background")).toHaveCSS(
+    "background-color",
+    titleBackgroundColor,
+  );
+});
+
+test("restores a todo's status when the update request fails", async ({
+  page,
+}) => {
+  const todos = [makeTodo("todo-1", "Recoverable todo", "pending")];
+  await mockTodoApi(page, todos, { failTodoUpdate: true });
+  await openAuthenticatedDashboard(page);
+
+  const todoCard = page
+    .locator("article")
+    .filter({ hasText: "Recoverable todo" });
+  await todoCard
+    .getByRole("button", { name: "Todo actions for Recoverable todo" })
+    .click();
+  await page.getByRole("menuitem", { name: "Move to Completed" }).click();
+
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "previous status has been restored" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "To Do" }).getByText("Recoverable todo"),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Completed" })
+      .getByText("Recoverable todo"),
+  ).toHaveCount(0);
+});
+
+test("edits and deletes todos through API with shared delete confirmation", async ({
+  page,
+}) => {
+  const todos = [makeTodo("todo-1", "Editable todo", "pending", "Old details")];
+  await mockTodoApi(page, todos);
+  await openAuthenticatedDashboard(page);
+
+  const card = page.locator("article").filter({ hasText: "Editable todo" });
+  await card
+    .getByRole("button", { name: "Todo actions for Editable todo" })
+    .click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+
+  const editDialog = page.getByRole("dialog", { name: "Edit todo" });
+  await expect(editDialog).toBeVisible();
+  await page.getByLabel("Title").fill("Updated todo");
+  await page.getByLabel(/Description/).fill("Updated details");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(editDialog).toBeHidden();
+  const updatedCard = page
+    .locator("article")
+    .filter({ hasText: "Updated todo" });
+  await expect(updatedCard).toContainText("Updated todo");
+  await expect(updatedCard).toContainText("Updated details");
+  await updatedCard
+    .getByRole("button", { name: "Todo actions for Updated todo" })
+    .click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await page.getByLabel(/Description/).fill("");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(updatedCard.getByText("Updated details")).toHaveCount(0);
+
+  await updatedCard
+    .getByRole("button", { name: "Todo actions for Updated todo" })
+    .click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+
+  const confirmationDialog = page.getByRole("dialog", {
+    name: "Delete todo?",
+  });
+  await expect(confirmationDialog).toBeVisible();
+  await expect(confirmationDialog.getByText(/Updated todo/)).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmationDialog).toBeHidden();
+  await expect(updatedCard).toBeVisible();
+
+  await updatedCard
+    .getByRole("button", { name: "Todo actions for Updated todo" })
+    .click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete todo" }).click();
+
+  await expect(confirmationDialog).toBeHidden();
+  await expect(page.getByText("Updated todo")).toHaveCount(0);
+});
+
+test("keeps the existing todo and reports edit or delete API failures", async ({
+  page,
+}) => {
+  const todos = [
+    makeTodo("todo-1", "Stable todo", "pending", "Original details"),
+  ];
+  await mockTodoApi(page, todos, {
+    failTodoUpdate: true,
+    failTodoDelete: true,
+  });
+  await openAuthenticatedDashboard(page);
+
+  const card = page.locator("article").filter({ hasText: "Stable todo" });
+  await card
+    .getByRole("button", { name: "Todo actions for Stable todo" })
+    .click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+
+  const editDialog = page.getByRole("dialog", { name: "Edit todo" });
+  await page.getByLabel("Title").fill("Unsaved title");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(editDialog.getByRole("alert")).toHaveText(
+    "Could not save todo changes. Please try again.",
+  );
+  await expect(page.getByLabel("Title")).toHaveValue("Unsaved title");
+  await expect(card).toContainText("Stable todo");
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await card
+    .getByRole("button", { name: "Todo actions for Stable todo" })
+    .click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete todo" }).click();
+
+  const confirmationDialog = page.getByRole("dialog", {
+    name: "Delete todo?",
+  });
+  await expect(confirmationDialog.getByRole("alert")).toHaveText(
+    "Could not delete todo. Please try again.",
+  );
+  await expect(card).toBeVisible();
 });
 
 test("shows the API error when login fails", async ({ page }) => {
@@ -68,6 +402,8 @@ test("refreshes an expired access token before entering a protected route", asyn
   let userInfoRequests = 0;
   let refreshRequests = 0;
   let refreshedAuthorizationSeen = false;
+
+  await mockTodoApi(page, []);
 
   await page.route("**/api/users/me", async (route) => {
     userInfoRequests += 1;
