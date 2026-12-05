@@ -4,7 +4,12 @@ from app.modules.auth.schemas import (
     RegisterRequest,
     TokenResponse,
 )
-from app.modules.auth.service import login_user, refresh_user_tokens, register_user
+from app.modules.auth.service import (
+    login_user,
+    refresh_user_tokens,
+    register_user,
+    revoke_refresh_token,
+)
 from pymongo.database import Database
 
 
@@ -18,3 +23,7 @@ def login(database: Database, payload: LoginRequest) -> TokenResponse:
 
 def refresh(database: Database, payload: RefreshRequest) -> TokenResponse:
     return refresh_user_tokens(database, payload)
+
+
+def logout(database: Database, payload: RefreshRequest) -> None:
+    revoke_refresh_token(database, payload)

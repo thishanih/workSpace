@@ -1,6 +1,6 @@
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useEffect } from "react";
-import { useForm, type SubmitHandler } from "react-hook-form";
+import { Controller, useForm, type SubmitHandler } from "react-hook-form";
 import * as yup from "yup";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +13,15 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { CreateTodoInput, Todo } from "@/interfaces/todo";
+import { useWorkspaceUsers } from "../hooks/useWorkspaceUsers";
 
 const todoSchema = yup.object({
   title: yup
@@ -26,11 +34,16 @@ const todoSchema = yup.object({
     .trim()
     .max(5000, "Description must be 5000 characters or fewer.")
     .optional(),
+  assignee_ids: yup.array(yup.string().required()).default([]),
 });
 
 type TodoFormValues = yup.InferType<typeof todoSchema>;
 
-const defaultValues: TodoFormValues = { title: "", description: "" };
+const defaultValues: TodoFormValues = {
+  title: "",
+  description: "",
+  assignee_ids: [],
+};
 
 interface TodoFormDialogProps {
   open: boolean;
@@ -50,7 +63,14 @@ export default function TodoFormDialog({
   onSubmit,
 }: TodoFormDialogProps) {
   const {
+    data: workspaceUsers = [],
+    isError: isWorkspaceUsersError,
+    isFetching: isWorkspaceUsersFetching,
+    refetch: refetchWorkspaceUsers,
+  } = useWorkspaceUsers(open);
+  const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors },
@@ -70,8 +90,9 @@ export default function TodoFormDialog({
     reset({
       title: todo?.title ?? "",
       description: todo?.description ?? "",
+      assignee_ids: todo?.assignees.map((assignee) => assignee.id) ?? [],
     });
-  }, [open, reset, todo?.description, todo?.title]);
+  }, [open, reset, todo?.assignees, todo?.description, todo?.title]);
 
   const submitTodo: SubmitHandler<TodoFormValues> = (values) => {
     const description = values.description?.trim();
@@ -82,6 +103,7 @@ export default function TodoFormDialog({
         : description
           ? { description }
           : {}),
+      assignee_ids: values.assignee_ids ?? [],
     });
   };
 
@@ -149,6 +171,102 @@ export default function TodoFormDialog({
                 >
                   {errors.description.message}
                 </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="todo-assignees">Assign users</Label>
+              <Controller
+                control={control}
+                name="assignee_ids"
+                render={({ field }) => {
+                  return (
+                    <Select
+                      disabled={
+                        isWorkspaceUsersFetching || isWorkspaceUsersError
+                      }
+                      multiple
+                      onValueChange={(value) => field.onChange(value)}
+                      value={field.value ?? []}
+                    >
+                      <SelectTrigger
+                        aria-describedby={
+                          isWorkspaceUsersError
+                            ? "todo-assignees-error"
+                            : undefined
+                        }
+                        aria-label="Assign users"
+                        className="h-auto min-h-10 w-full items-center border-2 border-input whitespace-normal"
+                        id="todo-assignees"
+                      >
+                        <SelectValue
+                          className="min-w-0 flex-1 flex-wrap gap-1 whitespace-normal"
+                          placeholder="Select workspace members"
+                        >
+                          {(value: string[]) => {
+                            const selectedUsers = workspaceUsers.filter(
+                              (user) => value.includes(user.id),
+                            );
+
+                            return selectedUsers.length > 0 ? (
+                              selectedUsers.map((user) => (
+                                <span
+                                  className="rounded-md bg-muted px-2 py-0.5 text-xs leading-5"
+                                  key={user.id}
+                                >
+                                  {user.name}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-muted-foreground">
+                                Select workspace members
+                              </span>
+                            );
+                          }}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent
+                        align="start"
+                        alignItemWithTrigger={false}
+                        className="max-h-56"
+                      >
+                        {workspaceUsers.map((workspaceUser) => (
+                          <SelectItem
+                            className="py-2.5 pl-3"
+                            key={workspaceUser.id}
+                            value={workspaceUser.id}
+                          >
+                            {workspaceUser.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  );
+                }}
+              />
+              <p className="text-xs text-muted-foreground">
+                Select one or more members of your workspace.
+              </p>
+              {isWorkspaceUsersFetching && (
+                <p className="text-sm text-muted-foreground" role="status">
+                  Loading workspace members...
+                </p>
+              )}
+              {isWorkspaceUsersError && (
+                <div
+                  className="flex items-center justify-between gap-3"
+                  id="todo-assignees-error"
+                >
+                  <p className="text-sm text-destructive" role="alert">
+                    Could not load workspace members.
+                  </p>
+                  <Button
+                    onClick={() => void refetchWorkspaceUsers()}
+                    type="button"
+                    variant="outline"
+                  >
+                    Retry
+                  </Button>
+                </div>
               )}
             </div>
             {error && (

@@ -20,7 +20,7 @@ A request input is a caller-supplied value associated with one of the API's exis
 | `POST /api/auth/refresh` | `refresh_token` must be a non-empty string; an invalid token retains the existing 401 response |
 | `GET /api/users/me` | Bearer access credential; existing authentication behavior applies |
 | `PATCH /api/users/me` | Bearer access credential; `name` is trimmed and 1-100 characters |
-| `GET /api/todos` | Bearer access credential; `page` is an integer >= 1, default 1; `page_size` is an integer from 1 to 100, default 20 |
+| `GET /api/todos` | Bearer access credential; `page` is an integer >= 1, default 1; `page_size` is an integer from 1 to 100, default 20; optional `search` is a case-insensitive substring matched against title and description |
 | `POST /api/todos` | Bearer access credential; `title` is trimmed and 1-200 characters; `description` is optional, nullable, and at most 5,000 characters; `status` is `pending`, `in_progress`, or `completed`, default `pending` |
 | `GET /api/todos/{todo_id}` | Bearer access credential; resource identifier follows current 404 lookup behavior |
 | `PATCH /api/todos/{todo_id}` | Bearer access credential; identifier follows current 404 lookup behavior; at least one supported field is required; `title` is 1-200 characters and cannot be null; `description` is nullable and at most 5,000 characters; `status` uses the supported values and cannot be null |

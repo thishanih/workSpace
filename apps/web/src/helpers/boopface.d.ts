@@ -7,6 +7,8 @@ declare module "react" {
       "boop-face": HTMLAttributes<HTMLElement> & {
         "antenna-drag"?: string;
         "auto-sleep"?: string;
+        color?: string;
+        motion?: string;
         "press-squeeze"?: string;
         ref?: Ref<BoopFace>;
         size?: string;

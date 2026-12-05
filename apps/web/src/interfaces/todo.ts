@@ -13,10 +13,15 @@ export interface TodoAssignee {
   name: string;
 }
 
+export interface TodoCreator {
+  id: string;
+  name: string;
+}
+
 export interface Todo {
   id: string;
-  assignee_id: string | null;
-  assignee: TodoAssignee | null;
+  creator: TodoCreator | null;
+  assignees: TodoAssignee[];
   title: string;
   description: string | null;
   status: TodoStatus;
@@ -34,10 +39,12 @@ export interface TodoListResponse {
 export interface CreateTodoInput {
   title: string;
   description?: string | null;
+  assignee_ids?: string[];
 }
 
 export interface UpdateTodoInput {
   title?: string;
   description?: string | null;
   status?: TodoStatus;
+  assignee_ids?: string[];
 }

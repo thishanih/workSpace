@@ -35,9 +35,26 @@ def test_registration_rejects_invalid_account_fields(
     client: TestClient,
     payload: dict[str, str],
 ) -> None:
-    response = client.post("/api/auth/register", json=payload)
+    response = client.post(
+        "/api/auth/register", json={"workspace_name": "Workspace", **payload}
+    )
 
     assert response.status_code == 422, response.text
+
+
+@pytest.mark.parametrize("workspace_name", [None, "", "   "])
+def test_registration_requires_workspace_name(
+    client: TestClient, workspace_name: str | None
+) -> None:
+    payload = {
+        "email": "workspace-validation@example.com",
+        "name": "User",
+        "password": "valid-password",
+    }
+    if workspace_name is not None:
+        payload["workspace_name"] = workspace_name
+    response = client.post("/api/auth/register", json=payload)
+    assert response.status_code == 422
 
 
 @pytest.mark.parametrize(
