@@ -1,8 +1,9 @@
 # Todo Monorepo
 
 This repository contains a FastAPI/MongoDB API and a React web application in
-separate workspaces. The API remains behaviorally unchanged; shared tooling and
-container orchestration live at the repository root.
+separate workspaces. Shared tooling and container orchestration live at the
+repository root. See the [API README](apps/api/README.md) and
+[web README](apps/web/README.md) for application-specific structure and details.
 
 ## Project structure
 
@@ -12,26 +13,19 @@ todo-api/
 │   ├── api/
 │   │   ├── app/
 │   │   ├── tests/
-│   │   ├── .env                 # Local API secrets; ignored by Git
 │   │   ├── .env.example
 │   │   ├── Dockerfile
-│   │   ├── package.json
 │   │   ├── requirements.txt
 │   │   ├── requirements-dev.txt
-│   │   └── pyproject.toml
+│   │   ├── pyproject.toml
+│   │   └── README.md
 │   └── web/
 │       ├── src/
-│       │   ├── app/
-│       │   ├── components/
-│       │   ├── features/
-│       │   ├── hooks/
-│       │   ├── lib/
-│       │   ├── services/
-│       │   ├── stores/
-│       │   └── types/
+│       ├── e2e/
 │       ├── .env.example
 │       ├── package.json
-│       └── vite.config.ts
+│       ├── vite.config.ts
+│       └── README.md
 ├── packages/
 │   ├── eslint-config/
 │   ├── shared-types/
@@ -39,6 +33,7 @@ todo-api/
 ├── .github/workflows/ci.yml
 ├── .pre-commit-config.yaml      # Central hook; API and web checks are separate
 ├── docker-compose.yml
+├── README.md
 ├── package.json
 ├── pnpm-workspace.yaml
 └── turbo.json
@@ -57,6 +52,9 @@ python -m pip install -r apps/api/requirements-dev.txt
 
 Configure the API and web environments separately. The API reads
 `apps/api/.env`; the Vite web app reads `apps/web/.env.local`.
+By default, the API allows the local frontend origin
+`http://127.0.0.1:5173`. Set `CORS_ORIGINS` to a JSON array of trusted origins
+when deploying the frontend elsewhere.
 
 ```bash
 test -e apps/api/.env || cp apps/api/.env.example apps/api/.env
@@ -96,22 +94,36 @@ named `mongo_data` volume.
 
 ## API endpoints
 
-All endpoints are under `/api`. Except for health, registration, and login,
-requests require `Authorization: Bearer <access_token>`.
+All endpoints are under `/api`. Except for health, public registration, login,
+refresh, and logout, requests require `Authorization: Bearer <access_token>`.
+Refresh and logout use the current refresh token in their request bodies.
+
+Public registration requires a `workspace_name` and creates a workspace with
+the registering user as its owner. Users belong to exactly one workspace;
+workspace data and assignments are isolated by workspace. See the
+[API migration instructions](apps/api/README.md#migrating-existing-data) before
+deploying this version against existing data.
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | `GET` | `/health` | Health check |
 | `POST` | `/auth/register` | Register and receive access and refresh tokens |
+| `POST` | `/auth/register/member` | Create a user or admin in the caller's workspace (owner/admin) |
 | `POST` | `/auth/login` | Sign in and receive access and refresh tokens |
 | `POST` | `/auth/refresh` | Rotate a refresh token and receive a new token pair |
+| `POST` | `/auth/logout` | Revoke the supplied refresh token and sign out this session |
+| `GET` | `/workspaces/me` | Read the current workspace (owner/admin) |
+| `PATCH` | `/workspaces/me` | Rename the current workspace (owner/admin) |
+| `POST` | `/workspaces/me/deactivate` | Deactivate the current workspace (owner) |
+| `POST` | `/workspaces/me/reactivate` | Reactivate the current workspace (owner) |
+| `DELETE` | `/workspaces/me` | Soft-delete the current workspace (owner) |
 | `GET` | `/users/me` | Read the current user profile |
 | `PATCH` | `/users/me` | Update the current user's name |
 | `GET` | `/todos` | List the current user's todos |
 | `POST` | `/todos` | Create a todo |
 | `GET` | `/todos/{todo_id}` | Read a todo |
-| `PATCH` | `/todos/{todo_id}` | Update a todo (owners or admins) |
-| `PUT` | `/todos/{todo_id}/assignee` | Assign a todo to a user (admins only) |
+| `PATCH` | `/todos/{todo_id}` | Update a todo (todo creator or workspace owner/admin) |
+| `PUT` | `/todos/{todo_id}/assignee` | Assign a todo within the workspace |
 | `DELETE` | `/todos/{todo_id}` | Delete a todo and its comments |
 | `GET` | `/todos/{todo_id}/comments` | List comments |
 | `POST` | `/todos/{todo_id}/comments` | Add a comment |
@@ -121,29 +133,31 @@ requests require `Authorization: Bearer <access_token>`.
 | `GET` | `/activities/{activity_id}` | Read an activity |
 
 Todo status values are `pending`, `in_progress`, and `completed`. List endpoints
-accept `page` and `page_size` query parameters. Users can list and read todos
-they own or that are assigned to them. Only owners can delete todos; owners and
-admins can update them. Assignment and admin access require the authenticated
-user's `role` to be `admin`; new registrations always receive the `user` role.
-To provision an administrator, update that user's document in MongoDB, for
-example:
+accept `page` and `page_size` query parameters. `GET /todos` also accepts an
+optional `search` parameter, matching text as a case-insensitive substring of
+todo titles and descriptions. Users can list and read todos they own or that
+are assigned to them. Only a todo's creator can delete it; its creator and the
+workspace owner or admins can update it. Owner/admin members can create users
+or admins through `/auth/register/member`; the request accepts `email`, `name`,
+`password`, and `role` (`user` or `admin`). The caller's workspace is assigned
+automatically. Email addresses remain globally unique.
 
-```javascript
-db.users.updateOne(
-  { email: "admin@example.com" },
-  { $set: { role: "admin" } }
-)
-```
+Deactivated workspaces block normal API access and member login. An owner can
+still log in or refresh a token to call the reactivation endpoint. Soft-deleted
+workspaces cannot be reactivated through the API.
 
 List access remains scoped to owned and assigned todos. The built-in rate
 limiter is process-local; use a shared rate-limiting store if deploying
 multiple workers.
 
-The assignment endpoint accepts `{"assignee_id": "<user-id>"}` and returns the
-updated todo, including its `assignee_id` and an `assignee` summary with the
-user's `id` and `name`. List and read responses include the same summary for
-assigned todos; it is `null` when no user is assigned. The assignee must be an
-existing user. Invalid identifiers and missing users or todos return 404.
+Todo responses include a nested `creator` summary with the creator's `id` and
+`name`, plus an `assignees` array of `{id, name}` summaries.
+The `POST /todos` body may include `assignee_ids`; an empty or omitted list
+creates an unassigned todo. Any authenticated user can assign todos within
+their workspace. The assignment endpoint accepts
+`{"assignee_ids": ["<user-id>", "<another-user-id>"]}`. Every assignee can list
+and read the todo. All assignee IDs must identify users in the same workspace; invalid
+identifiers and missing users or todos return 404.
 
 ### Request validation errors
 
@@ -159,7 +173,9 @@ tokens. The access token is used by protected requests. When it expires, send
 the current refresh token to `/auth/refresh`; each successful refresh rotates
 the refresh token, so clients must replace both saved tokens with the response.
 Refresh tokens expire after seven days by default (`REFRESH_TOKEN_EXPIRE_DAYS`)
-and can only be used once.
+and can only be used once. To sign out, send the current refresh token to
+`/auth/logout`; repeated logout requests are safe. The client clears both local
+tokens, while an already-issued access token remains valid until it expires.
 
 ## Connect the Postman MCP server in VS Code
 

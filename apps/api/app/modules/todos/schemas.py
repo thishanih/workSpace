@@ -16,6 +16,14 @@ class TodoCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     status: TodoStatus = TodoStatus.pending
+    assignee_ids: list[str] = Field(default_factory=list)
+
+    @field_validator("assignee_ids")
+    @classmethod
+    def require_unique_assignees(cls, value: list[str]) -> list[str]:
+        if len({assignee_id.lower() for assignee_id in value}) != len(value):
+            raise ValueError("Assignee IDs must be unique.")
+        return value
 
 
 class TodoUpdate(BaseModel):
@@ -24,12 +32,20 @@ class TodoUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     status: TodoStatus | None = None
+    assignee_ids: list[str] = Field(default_factory=list)
 
     @field_validator("title", "status", mode="before")
     @classmethod
     def disallow_null_updates(cls, value: object) -> object:
         if value is None:
             raise ValueError("This field cannot be null.")
+        return value
+
+    @field_validator("assignee_ids")
+    @classmethod
+    def require_unique_assignees(cls, value: list[str]) -> list[str]:
+        if len({assignee_id.lower() for assignee_id in value}) != len(value):
+            raise ValueError("Assignee IDs must be unique.")
         return value
 
     @model_validator(mode="after")
@@ -40,7 +56,17 @@ class TodoUpdate(BaseModel):
 
 
 class TodoAssigneeUpdate(BaseModel):
-    assignee_id: str = Field(min_length=1)
+    model_config = ConfigDict(extra="forbid")
+
+    assignee_ids: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def require_unique_assignees(self) -> "TodoAssigneeUpdate":
+        if len({assignee_id.lower() for assignee_id in self.assignee_ids}) != len(
+            self.assignee_ids
+        ):
+            raise ValueError("Assignee IDs must be unique.")
+        return self
 
 
 class TodoAssigneeRead(BaseModel):
@@ -48,10 +74,15 @@ class TodoAssigneeRead(BaseModel):
     name: str
 
 
+class TodoCreatorRead(BaseModel):
+    id: str
+    name: str
+
+
 class TodoRead(BaseModel):
     id: str
-    assignee_id: str | None = None
-    assignee: TodoAssigneeRead | None = None
+    creator: TodoCreatorRead | None = None
+    assignees: list[TodoAssigneeRead] = Field(default_factory=list)
     title: str
     description: str | None
     status: TodoStatus

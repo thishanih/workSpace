@@ -78,11 +78,31 @@ def register_user(
         *,
         name: str = "Test User",
         password: str = "valid-password",
+        workspace_owner: dict[str, Any] | None = None,
+        role: str = "user",
     ) -> dict[str, Any]:
-        response = client.post(
-            "/api/auth/register",
-            json={"email": email, "name": name, "password": password},
-        )
+        if workspace_owner is None:
+            response = client.post(
+                "/api/auth/register",
+                json={
+                    "email": email,
+                    "name": name,
+                    "password": password,
+                    "workspace_name": "Test Workspace",
+                },
+            )
+        else:
+            response = client.post(
+                "/api/auth/register/member",
+                headers={"Authorization": f"Bearer {workspace_owner['access_token']}"},
+                json={"email": email, "name": name, "password": password, "role": role},
+            )
+            assert response.status_code == 201, response.text
+            response = client.post(
+                "/api/auth/login", json={"email": email, "password": password}
+            )
+            assert response.status_code == 200, response.text
+            return response.json()
         assert response.status_code == 201, response.text
         return response.json()
 

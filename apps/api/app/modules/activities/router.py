@@ -25,6 +25,7 @@ def list_user_activities(
         page,
         page_size,
         todo_id,
+        user["workspace_id"],
     )
 
 
@@ -34,4 +35,6 @@ def get_user_activity(
     database: Database = Depends(get_database),
     user: dict[str, Any] = Depends(get_current_user),
 ) -> ActivityRead:
-    return get_activity_by_id(database, activity_id, str(user["_id"]))
+    return get_activity_by_id(
+        database, activity_id, str(user["_id"]), user["workspace_id"]
+    )

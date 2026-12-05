@@ -15,8 +15,9 @@ def add_comment(
     todo_id: str,
     owner_id: str,
     payload: CommentCreate,
+    workspace_id: str,
 ) -> CommentRead:
-    return create_comment(database, todo_id, owner_id, payload)
+    return create_comment(database, todo_id, owner_id, payload, workspace_id)
 
 
 def get_comments(
@@ -25,8 +26,9 @@ def get_comments(
     owner_id: str,
     page: int,
     page_size: int,
+    workspace_id: str,
 ) -> dict[str, Any]:
-    return list_comments(database, todo_id, owner_id, page, page_size)
+    return list_comments(database, todo_id, owner_id, page, page_size, workspace_id)
 
 
 def edit_comment(
@@ -35,6 +37,7 @@ def edit_comment(
     comment_id: str,
     owner_id: str,
     payload: CommentUpdate,
+    workspace_id: str,
 ) -> CommentRead:
     return update_comment(
         database,
@@ -42,6 +45,7 @@ def edit_comment(
         comment_id,
         owner_id,
         payload,
+        workspace_id,
     )
 
 
@@ -50,5 +54,6 @@ def remove_comment(
     todo_id: str,
     comment_id: str,
     owner_id: str,
+    workspace_id: str,
 ) -> None:
-    delete_comment(database, todo_id, comment_id, owner_id)
+    delete_comment(database, todo_id, comment_id, owner_id, workspace_id)

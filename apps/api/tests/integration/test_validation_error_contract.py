@@ -16,6 +16,7 @@ def test_validation_response_omits_submitted_fields_and_values(
             "email": submitted_values[0],
             "name": submitted_values[1],
             "password": submitted_values[2],
+            "workspace_name": "Test Workspace",
         },
     )
 

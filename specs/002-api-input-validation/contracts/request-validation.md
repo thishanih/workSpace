@@ -11,7 +11,7 @@ All paths are prefixed with `/api`. This contract covers the 16 existing operati
 | `POST /auth/refresh` | Body: `refresh_token` |
 | `GET /users/me` | Authorization bearer credential |
 | `PATCH /users/me` | Authorization bearer credential; body: `name` |
-| `GET /todos` | Authorization bearer credential; query: `page`, `page_size` |
+| `GET /todos` | Authorization bearer credential; query: `page`, `page_size`, optional `search` |
 | `POST /todos` | Authorization bearer credential; body: `title`, `description`, `status` |
 | `GET /todos/{todo_id}` | Authorization bearer credential; path: `todo_id` |
 | `PATCH /todos/{todo_id}` | Authorization bearer credential; path: `todo_id`; body: `title`, `description`, `status` |

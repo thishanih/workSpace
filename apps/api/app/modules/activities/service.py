@@ -14,6 +14,7 @@ from pymongo.database import Database
 def record_activity(
     database: Database,
     *,
+    workspace_id: str,
     owner_id: str,
     actor_id: str,
     todo_id: str,
@@ -24,6 +25,7 @@ def record_activity(
 ) -> None:
     database[COLLECTION_NAME].insert_one(
         {
+            "workspace_id": workspace_id,
             "owner_id": owner_id,
             "actor_id": actor_id,
             "todo_id": todo_id,
@@ -46,12 +48,19 @@ def list_activities(
     page: int,
     page_size: int,
     todo_id: str | None,
+    workspace_id: str,
 ) -> dict[str, Any]:
-    query: dict[str, Any] = {"owner_id": owner_id}
+    query: dict[str, Any] = {"owner_id": owner_id, "workspace_id": workspace_id}
     if todo_id is not None:
         todo_object_id = parse_object_id(todo_id, "Todo")
         if (
-            database["todos"].find_one({"_id": todo_object_id, "owner_id": owner_id})
+            database["todos"].find_one(
+                {
+                    "_id": todo_object_id,
+                    "owner_id": owner_id,
+                    "workspace_id": workspace_id,
+                }
+            )
             is None
         ):
             raise AppError(404, "Todo not found.")
@@ -66,10 +75,12 @@ def list_activities(
     )
 
 
-def get_activity(database: Database, activity_id: str, owner_id: str) -> ActivityRead:
+def get_activity(
+    database: Database, activity_id: str, owner_id: str, workspace_id: str
+) -> ActivityRead:
     object_id: ObjectId = parse_object_id(activity_id, "Activity")
     document = database[COLLECTION_NAME].find_one(
-        {"_id": object_id, "owner_id": owner_id}
+        {"_id": object_id, "owner_id": owner_id, "workspace_id": workspace_id}
     )
     if document is None:
         raise AppError(404, "Activity not found.")
