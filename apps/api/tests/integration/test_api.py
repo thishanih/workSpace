@@ -109,6 +109,7 @@ def test_registration_rejects_duplicate_email(
             "email": "duplicate@example.com",
             "name": "Second User",
             "password": "valid-password",
+            "workspace_name": "Duplicate workspace",
         },
     )
     assert duplicate.status_code == 409

@@ -13,6 +13,7 @@ def get_user(user: dict[str, Any]) -> UserRead:
         email=user["email"],
         name=user["name"],
         role=user.get("role", UserRole.user),
+        workspace_id=user["workspace_id"],
         created_at=user["created_at"],
     )
 

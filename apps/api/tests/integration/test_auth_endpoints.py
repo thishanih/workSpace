@@ -8,6 +8,7 @@ def test_register_returns_user_and_token_pair(client: TestClient) -> None:
             "email": "register@example.com",
             "name": "Register User",
             "password": "valid-password",
+            "workspace_name": "Register Workspace",
         },
     )
 
@@ -18,7 +19,8 @@ def test_register_returns_user_and_token_pair(client: TestClient) -> None:
     assert payload["token_type"] == "bearer"
     assert payload["user"]["email"] == "register@example.com"
     assert payload["user"]["name"] == "Register User"
-    assert payload["user"]["role"] == "user"
+    assert payload["user"]["role"] == "owner"
+    assert payload["user"]["workspace_id"]
     assert "password_hash" not in payload["user"]
 
 
@@ -30,11 +32,12 @@ def test_registration_cannot_grant_admin_role(client: TestClient) -> None:
             "name": "Self Promote",
             "password": "valid-password",
             "role": "admin",
+            "workspace_name": "Self Promote Workspace",
         },
     )
 
     assert response.status_code == 201, response.text
-    assert response.json()["user"]["role"] == "user"
+    assert response.json()["user"]["role"] == "owner"
 
 
 def test_login_returns_user_and_token_pair(

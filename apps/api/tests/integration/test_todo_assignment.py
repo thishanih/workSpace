@@ -15,8 +15,8 @@ def test_authenticated_user_can_assign_todo_and_assignee_can_read_it(
     create_todo,
 ) -> None:
     owner = register_user("assignment-owner@example.com")
-    actor = register_user("assignment-actor@example.com")
-    assignee = register_user("assignment-user@example.com")
+    actor = register_user("assignment-actor@example.com", workspace_owner=owner)
+    assignee = register_user("assignment-user@example.com", workspace_owner=owner)
     todo = create_todo(owner["access_token"], title="Assigned task")
 
     response = client.put(
@@ -29,10 +29,12 @@ def test_authenticated_user_can_assign_todo_and_assignee_can_read_it(
     assert "assignee_ids" not in response.json()
     assert "assignee_id" not in response.json()
     assert "assignee" not in response.json()
-    assert response.json()["assignees"] == [{
-        "id": assignee["user"]["id"],
-        "name": assignee["user"]["name"],
-    }]
+    assert response.json()["assignees"] == [
+        {
+            "id": assignee["user"]["id"],
+            "name": assignee["user"]["name"],
+        }
+    ]
     assert response.json()["creator"] == {
         "id": owner["user"]["id"],
         "name": owner["user"]["name"],
@@ -78,9 +80,15 @@ def test_authenticated_user_can_assign_multiple_users_and_each_can_read_todo(
     create_todo,
 ) -> None:
     owner = register_user("multiple-assignment-owner@example.com")
-    actor = register_user("multiple-assignment-actor@example.com")
-    first_assignee = register_user("multiple-assignment-first@example.com")
-    second_assignee = register_user("multiple-assignment-second@example.com")
+    actor = register_user(
+        "multiple-assignment-actor@example.com", workspace_owner=owner
+    )
+    first_assignee = register_user(
+        "multiple-assignment-first@example.com", workspace_owner=owner
+    )
+    second_assignee = register_user(
+        "multiple-assignment-second@example.com", workspace_owner=owner
+    )
     todo = create_todo(owner["access_token"], title="Shared task")
 
     response = client.put(
@@ -127,8 +135,12 @@ def test_authenticated_user_can_create_todo_with_optional_assignees(
     register_user,
 ) -> None:
     owner = register_user("create-assignee-owner@example.com")
-    first_assignee = register_user("create-assignee-first@example.com")
-    second_assignee = register_user("create-assignee-second@example.com")
+    first_assignee = register_user(
+        "create-assignee-first@example.com", workspace_owner=owner
+    )
+    second_assignee = register_user(
+        "create-assignee-second@example.com", workspace_owner=owner
+    )
 
     response = client.post(
         "/api/todos",
@@ -189,8 +201,12 @@ def test_admin_cannot_assign_same_user_twice(
     database,
 ) -> None:
     owner = register_user("duplicate-assignment-owner@example.com")
-    admin = register_user("duplicate-assignment-admin@example.com")
-    assignee = register_user("duplicate-assignment-user@example.com")
+    admin = register_user(
+        "duplicate-assignment-admin@example.com", workspace_owner=owner
+    )
+    assignee = register_user(
+        "duplicate-assignment-user@example.com", workspace_owner=owner
+    )
     _promote_to_admin(database, "duplicate-assignment-admin@example.com")
     todo = create_todo(owner["access_token"])
 
@@ -215,8 +231,10 @@ def test_admin_cannot_use_legacy_single_assignee_field(
     database,
 ) -> None:
     owner = register_user("legacy-assignment-owner@example.com")
-    admin = register_user("legacy-assignment-admin@example.com")
-    assignee = register_user("legacy-assignment-user@example.com")
+    admin = register_user("legacy-assignment-admin@example.com", workspace_owner=owner)
+    assignee = register_user(
+        "legacy-assignment-user@example.com", workspace_owner=owner
+    )
     _promote_to_admin(database, "legacy-assignment-admin@example.com")
     todo = create_todo(owner["access_token"])
 
@@ -236,7 +254,7 @@ def test_admin_cannot_assign_todo_to_unknown_user(
     database,
 ) -> None:
     owner = register_user("assignment-missing-owner@example.com")
-    admin = register_user("assignment-missing-admin@example.com")
+    admin = register_user("assignment-missing-admin@example.com", workspace_owner=owner)
     _promote_to_admin(database, "assignment-missing-admin@example.com")
     todo = create_todo(owner["access_token"])
 
@@ -256,7 +274,7 @@ def test_admin_can_update_another_users_todo(
     database,
 ) -> None:
     owner = register_user("admin-update-owner@example.com")
-    admin = register_user("admin-update-admin@example.com")
+    admin = register_user("admin-update-admin@example.com", workspace_owner=owner)
     _promote_to_admin(database, "admin-update-admin@example.com")
     todo = create_todo(owner["access_token"], title="Original")
 

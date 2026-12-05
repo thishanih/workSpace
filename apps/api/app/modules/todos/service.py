@@ -16,6 +16,7 @@ from pymongo.database import Database
 def _todo_reads(
     database: Database,
     documents: list[dict[str, Any]],
+    workspace_id: str,
 ) -> list[TodoRead]:
     user_ids = {
         ObjectId(user_id)
@@ -30,7 +31,7 @@ def _todo_reads(
     users = {
         str(user["_id"]): {"id": str(user["_id"]), "name": user["name"]}
         for user in database["users"].find(
-            {"_id": {"$in": list(user_ids)}},
+            {"_id": {"$in": list(user_ids)}, "workspace_id": workspace_id},
             {"name": 1},
         )
     }
@@ -54,18 +55,21 @@ def _todo_reads(
     return results
 
 
-def _todo_read(database: Database, document: dict[str, Any]) -> TodoRead:
-    return _todo_reads(database, [document])[0]
+def _todo_read(
+    database: Database, document: dict[str, Any], workspace_id: str
+) -> TodoRead:
+    return _todo_reads(database, [document], workspace_id)[0]
 
 
 def get_owned_todo(
     database: Database,
     todo_id: str,
     owner_id: str,
+    workspace_id: str,
 ) -> dict[str, Any]:
     object_id: ObjectId = parse_object_id(todo_id, "Todo")
     document = database[COLLECTION_NAME].find_one(
-        {"_id": object_id, "owner_id": owner_id}
+        {"_id": object_id, "owner_id": owner_id, "workspace_id": workspace_id}
     )
     if document is None:
         raise AppError(404, "Todo not found.")
@@ -76,11 +80,13 @@ def get_accessible_todo(
     database: Database,
     todo_id: str,
     user_id: str,
+    workspace_id: str,
 ) -> dict[str, Any]:
     object_id: ObjectId = parse_object_id(todo_id, "Todo")
     document = database[COLLECTION_NAME].find_one(
         {
             "_id": object_id,
+            "workspace_id": workspace_id,
             "$or": [
                 {"owner_id": user_id},
                 {"assignee_id": user_id},
@@ -97,11 +103,15 @@ def create_todo(
     database: Database,
     owner_id: str,
     payload: TodoCreate,
+    workspace_id: str,
 ) -> TodoRead:
-    assignee_ids, assignee_users = _resolve_assignees(database, payload.assignee_ids)
+    assignee_ids, assignee_users = _resolve_assignees(
+        database, payload.assignee_ids, workspace_id
+    )
     now = datetime.now(timezone.utc)
     document = {
         "owner_id": owner_id,
+        "workspace_id": workspace_id,
         **payload.model_dump(mode="json"),
         "assignee_ids": assignee_ids,
         "created_at": now,
@@ -112,6 +122,7 @@ def create_todo(
     todo_id = str(result.inserted_id)
     record_activity(
         database,
+        workspace_id=workspace_id,
         owner_id=owner_id,
         actor_id=owner_id,
         todo_id=todo_id,
@@ -126,6 +137,7 @@ def create_todo(
         )
         record_activity(
             database,
+            workspace_id=workspace_id,
             owner_id=owner_id,
             actor_id=owner_id,
             todo_id=todo_id,
@@ -134,7 +146,7 @@ def create_todo(
             entity_id=todo_id,
             summary=f"Assigned todo to {assigned_emails}: {payload.title}",
         )
-    return _todo_read(database, document)
+    return _todo_read(database, document, workspace_id)
 
 
 def list_todos(
@@ -142,15 +154,17 @@ def list_todos(
     owner_id: str,
     page: int,
     page_size: int,
+    workspace_id: str,
     search: str | None = None,
 ) -> dict[str, Any]:
     collection = database[COLLECTION_NAME]
     query: dict[str, Any] = {
+        "workspace_id": workspace_id,
         "$or": [
             {"owner_id": owner_id},
             {"assignee_id": owner_id},
             {"assignee_ids": owner_id},
-        ]
+        ],
     }
     search_term = (search or "").strip()
     if search_term:
@@ -174,15 +188,21 @@ def list_todos(
         .limit(page_size)
     )
     return {
-        "items": _todo_reads(database, documents),
+        "items": _todo_reads(database, documents, workspace_id),
         "page": page,
         "page_size": page_size,
         "total": collection.count_documents(query),
     }
 
 
-def read_todo(database: Database, todo_id: str, owner_id: str) -> TodoRead:
-    return _todo_read(database, get_accessible_todo(database, todo_id, owner_id))
+def read_todo(
+    database: Database, todo_id: str, owner_id: str, workspace_id: str
+) -> TodoRead:
+    return _todo_read(
+        database,
+        get_accessible_todo(database, todo_id, owner_id, workspace_id),
+        workspace_id,
+    )
 
 
 def update_todo(
@@ -191,9 +211,10 @@ def update_todo(
     actor_id: str,
     payload: TodoUpdate,
     is_admin: bool,
+    workspace_id: str,
 ) -> TodoRead:
     object_id: ObjectId = parse_object_id(todo_id, "Todo")
-    query: dict[str, Any] = {"_id": object_id}
+    query: dict[str, Any] = {"_id": object_id, "workspace_id": workspace_id}
     if not is_admin:
         query["owner_id"] = actor_id
     document = database[COLLECTION_NAME].find_one(query)
@@ -205,11 +226,12 @@ def update_todo(
         query,
         {"$set": changes},
     )
-    updated = database[COLLECTION_NAME].find_one({"_id": document["_id"]})
+    updated = database[COLLECTION_NAME].find_one(query)
     if updated is None:
         raise RuntimeError("The todo disappeared during an update.")
     record_activity(
         database,
+        workspace_id=workspace_id,
         owner_id=document["owner_id"],
         actor_id=actor_id,
         todo_id=todo_id,
@@ -218,19 +240,22 @@ def update_todo(
         entity_id=todo_id,
         summary=f"Updated todo: {updated['title']}",
     )
-    return _todo_read(database, updated)
+    return _todo_read(database, updated, workspace_id)
 
 
 def _resolve_assignees(
     database: Database,
     assignee_ids: list[str],
+    workspace_id: str,
 ) -> tuple[list[str], dict[str, dict[str, Any]]]:
     user_object_ids = [
         parse_object_id(assignee_id, "User") for assignee_id in assignee_ids
     ]
     users = {
         str(user["_id"]): user
-        for user in database["users"].find({"_id": {"$in": user_object_ids}})
+        for user in database["users"].find(
+            {"_id": {"$in": user_object_ids}, "workspace_id": workspace_id}
+        )
     }
     normalized_assignee_ids = [str(user_id) for user_id in user_object_ids]
     if any(user_id not in users for user_id in normalized_assignee_ids):
@@ -243,17 +268,21 @@ def assign_todo(
     todo_id: str,
     assignee_ids: list[str],
     actor_id: str,
+    workspace_id: str,
 ) -> TodoRead:
     todo_object_id = parse_object_id(todo_id, "Todo")
-    normalized_assignee_ids, users = _resolve_assignees(database, assignee_ids)
+    normalized_assignee_ids, users = _resolve_assignees(
+        database, assignee_ids, workspace_id
+    )
 
-    todo = database[COLLECTION_NAME].find_one({"_id": todo_object_id})
+    query = {"_id": todo_object_id, "workspace_id": workspace_id}
+    todo = database[COLLECTION_NAME].find_one(query)
     if todo is None:
         raise AppError(404, "Todo not found.")
 
     now = datetime.now(timezone.utc)
     database[COLLECTION_NAME].update_one(
-        {"_id": todo_object_id},
+        query,
         {
             "$set": {
                 "assignee_ids": normalized_assignee_ids,
@@ -262,7 +291,7 @@ def assign_todo(
             "$unset": {"assignee_id": ""},
         },
     )
-    updated = database[COLLECTION_NAME].find_one({"_id": todo_object_id})
+    updated = database[COLLECTION_NAME].find_one(query)
     if updated is None:
         raise RuntimeError("The todo disappeared during an assignment.")
     assigned_emails = ", ".join(
@@ -270,6 +299,7 @@ def assign_todo(
     )
     record_activity(
         database,
+        workspace_id=workspace_id,
         owner_id=todo["owner_id"],
         actor_id=actor_id,
         todo_id=todo_id,
@@ -278,15 +308,22 @@ def assign_todo(
         entity_id=todo_id,
         summary=f"Assigned todo to {assigned_emails}: {todo['title']}",
     )
-    return _todo_read(database, updated)
+    return _todo_read(database, updated, workspace_id)
 
 
-def delete_todo(database: Database, todo_id: str, owner_id: str) -> None:
-    document = get_owned_todo(database, todo_id, owner_id)
-    database[COLLECTION_NAME].delete_one({"_id": document["_id"], "owner_id": owner_id})
-    database["comments"].delete_many({"todo_id": todo_id, "owner_id": owner_id})
+def delete_todo(
+    database: Database, todo_id: str, owner_id: str, workspace_id: str
+) -> None:
+    document = get_owned_todo(database, todo_id, owner_id, workspace_id)
+    database[COLLECTION_NAME].delete_one(
+        {"_id": document["_id"], "owner_id": owner_id, "workspace_id": workspace_id}
+    )
+    database["comments"].delete_many(
+        {"todo_id": todo_id, "owner_id": owner_id, "workspace_id": workspace_id}
+    )
     record_activity(
         database,
+        workspace_id=workspace_id,
         owner_id=owner_id,
         actor_id=owner_id,
         todo_id=todo_id,

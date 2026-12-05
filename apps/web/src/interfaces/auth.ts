@@ -7,7 +7,8 @@ export interface UserInfo {
   id: string;
   email: string;
   name: string;
-  role: "user" | "admin";
+  role: "user" | "admin" | "owner";
+  workspace_id: string;
   created_at: string;
 }
 

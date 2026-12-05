@@ -23,7 +23,9 @@ def create_todo_comment(
     database: Database = Depends(get_database),
     user: dict[str, Any] = Depends(get_current_user),
 ) -> CommentRead:
-    return add_comment(database, todo_id, str(user["_id"]), payload)
+    return add_comment(
+        database, todo_id, str(user["_id"]), payload, user["workspace_id"]
+    )
 
 
 @router.get("")
@@ -40,6 +42,7 @@ def list_todo_comments(
         str(user["_id"]),
         page,
         page_size,
+        user["workspace_id"],
     )
 
 
@@ -57,6 +60,7 @@ def update_todo_comment(
         comment_id,
         str(user["_id"]),
         payload,
+        user["workspace_id"],
     )
 
 
@@ -67,5 +71,7 @@ def delete_todo_comment(
     database: Database = Depends(get_database),
     user: dict[str, Any] = Depends(get_current_user),
 ) -> Response:
-    remove_comment(database, todo_id, comment_id, str(user["_id"]))
+    remove_comment(
+        database, todo_id, comment_id, str(user["_id"]), user["workspace_id"]
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

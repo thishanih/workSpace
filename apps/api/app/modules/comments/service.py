@@ -22,11 +22,13 @@ def create_comment(
     todo_id: str,
     owner_id: str,
     payload: CommentCreate,
+    workspace_id: str,
 ) -> CommentRead:
-    todo = get_owned_todo(database, todo_id, owner_id)
+    todo = get_owned_todo(database, todo_id, owner_id, workspace_id)
     now = datetime.now(timezone.utc)
     document = {
         "todo_id": str(todo["_id"]),
+        "workspace_id": workspace_id,
         "owner_id": owner_id,
         "author_id": owner_id,
         "body": payload.body,
@@ -38,6 +40,7 @@ def create_comment(
     comment_id = str(result.inserted_id)
     record_activity(
         database,
+        workspace_id=workspace_id,
         owner_id=owner_id,
         actor_id=owner_id,
         todo_id=todo_id,
@@ -55,11 +58,16 @@ def list_comments(
     owner_id: str,
     page: int,
     page_size: int,
+    workspace_id: str,
 ) -> dict[str, Any]:
-    todo = get_owned_todo(database, todo_id, owner_id)
+    todo = get_owned_todo(database, todo_id, owner_id, workspace_id)
     return paginate_collection(
         database[COLLECTION_NAME],
-        {"todo_id": str(todo["_id"]), "owner_id": owner_id},
+        {
+            "todo_id": str(todo["_id"]),
+            "owner_id": owner_id,
+            "workspace_id": workspace_id,
+        },
         page,
         page_size,
         _comment_read,
@@ -72,13 +80,15 @@ def update_comment(
     comment_id: str,
     owner_id: str,
     payload: CommentUpdate,
+    workspace_id: str,
 ) -> CommentRead:
-    todo = get_owned_todo(database, todo_id, owner_id)
+    todo = get_owned_todo(database, todo_id, owner_id, workspace_id)
     object_id: ObjectId = parse_object_id(comment_id, "Comment")
     query = {
         "_id": object_id,
         "todo_id": str(todo["_id"]),
         "owner_id": owner_id,
+        "workspace_id": workspace_id,
     }
     comment = database[COLLECTION_NAME].find_one(query)
     if comment is None:
@@ -98,6 +108,7 @@ def update_comment(
         raise RuntimeError("The comment disappeared during an update.")
     record_activity(
         database,
+        workspace_id=workspace_id,
         owner_id=owner_id,
         actor_id=owner_id,
         todo_id=todo_id,
@@ -114,13 +125,15 @@ def delete_comment(
     todo_id: str,
     comment_id: str,
     owner_id: str,
+    workspace_id: str,
 ) -> None:
-    todo = get_owned_todo(database, todo_id, owner_id)
+    todo = get_owned_todo(database, todo_id, owner_id, workspace_id)
     object_id: ObjectId = parse_object_id(comment_id, "Comment")
     query = {
         "_id": object_id,
         "todo_id": str(todo["_id"]),
         "owner_id": owner_id,
+        "workspace_id": workspace_id,
     }
     comment = database[COLLECTION_NAME].find_one(query)
     if comment is None:
@@ -128,6 +141,7 @@ def delete_comment(
     database[COLLECTION_NAME].delete_one(query)
     record_activity(
         database,
+        workspace_id=workspace_id,
         owner_id=owner_id,
         actor_id=owner_id,
         todo_id=todo_id,

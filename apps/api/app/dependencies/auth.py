@@ -2,6 +2,8 @@ from typing import Any
 
 from app.core.database import get_database
 from app.core.exceptions import AppError
+from app.modules.users.schemas import UserRole
+from app.modules.workspaces.service import require_workspace_access
 from bson import ObjectId
 from fastapi import Depends, Request, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -10,7 +12,7 @@ from pymongo.database import Database
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def get_current_user(
+def _authenticated_user(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
     database: Database = Depends(get_database),
@@ -27,4 +29,22 @@ def get_current_user(
     user = database["users"].find_one({"_id": ObjectId(user_id)})
     if user is None:
         raise AppError(401, "The authenticated user no longer exists.")
+    return user
+
+
+def get_current_user(
+    user: dict[str, Any] = Depends(_authenticated_user),
+    database: Database = Depends(get_database),
+) -> dict[str, Any]:
+    require_workspace_access(database, user)
+    return user
+
+
+def get_reactivation_owner(
+    user: dict[str, Any] = Depends(_authenticated_user),
+    database: Database = Depends(get_database),
+) -> dict[str, Any]:
+    if user.get("role") != UserRole.owner:
+        raise AppError(403, "Workspace owner access is required.")
+    require_workspace_access(database, user, allow_deactivated_owner=True)
     return user

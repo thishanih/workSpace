@@ -8,6 +8,16 @@ database.
 
 ## Collections
 
+### `workspaces`
+
+| Field | BSON type | Description |
+| --- | --- | --- |
+| `_id` | ObjectId | Workspace identifier |
+| `name` | string | Workspace name |
+| `status` | string | `active`, `deactivated`, or `deleted` |
+| `created_at` | date | Creation time in UTC |
+| `updated_at` | date | Last update time in UTC |
+
 ### `users`
 
 | Field | BSON type | Description |
@@ -15,7 +25,8 @@ database.
 | `_id` | ObjectId | User identifier |
 | `email` | string | Normalized, lowercase email; unique |
 | `name` | string | User's display name |
-| `role` | string | `user` or `admin`; new users default to `user` |
+| `workspace_id` | string | ID of the user's single workspace |
+| `role` | string | `owner`, `admin`, or `user`; public registration creates an owner |
 | `password_hash` | string | Hashed password; never returned by the user API |
 | `created_at` | date | Creation time in UTC |
 | `updated_at` | date | Last profile update time in UTC |
@@ -25,6 +36,7 @@ database.
 | Field | BSON type | Description |
 | --- | --- | --- |
 | `_id` | ObjectId | Todo identifier |
+| `workspace_id` | string | ID of the workspace containing the todo |
 | `owner_id` | string | ID of the user who owns/created the todo |
 | `title` | string | Required title, maximum 200 characters |
 | `description` | string or null | Optional description, maximum 5,000 characters |
@@ -45,6 +57,7 @@ documents. These are response fields, not stored fields.
 | Field | BSON type | Description |
 | --- | --- | --- |
 | `_id` | ObjectId | Comment identifier |
+| `workspace_id` | string | ID of the workspace containing the comment |
 | `todo_id` | string | ID of the related todo |
 | `owner_id` | string | ID of the todo owner |
 | `author_id` | string | ID of the comment author |
@@ -57,6 +70,7 @@ documents. These are response fields, not stored fields.
 | Field | BSON type | Description |
 | --- | --- | --- |
 | `_id` | ObjectId | Activity identifier |
+| `workspace_id` | string | ID of the workspace containing the activity |
 | `owner_id` | string | ID of the user whose activity history contains the entry |
 | `actor_id` | string | ID of the user who performed the action |
 | `todo_id` | string | Related todo ID |
@@ -71,6 +85,7 @@ documents. These are response fields, not stored fields.
 | Field | BSON type | Description |
 | --- | --- | --- |
 | `_id` | string | JWT `jti` value; identifies the refresh token |
+| `workspace_id` | string | ID of the token's workspace |
 | `user_id` | string | ID of the token's user |
 | `expires_at` | date | Expiration time in UTC |
 
@@ -78,20 +93,29 @@ Refresh tokens are single-use: refreshing deletes the consumed token record and
 stores a new one. MongoDB's TTL index removes expired records asynchronously;
 the API also checks the expiration time when consuming a token.
 
+### `schema_migrations`
+
+The legacy workspace migration stores a marker with the selected owner and
+workspace IDs, allowing it to resume after interruption. See the
+[migration instructions](README.md#migrating-existing-data).
+
 ## Indexes
 
 | Collection | Index | Options / purpose |
 | --- | --- | --- |
 | `users` | `email` | Unique |
+| `users` | `workspace_id` | Workspace membership |
 | `refresh_tokens` | `expires_at` | TTL index (`expireAfterSeconds: 0`) |
-| `todos` | `(owner_id, created_at DESC)` | Owner todo listings |
-| `comments` | `(todo_id, created_at DESC)` | Todo comment listings |
-| `activities` | `(owner_id, created_at DESC)` | Owner activity listings |
+| `todos` | `(workspace_id, owner_id, created_at DESC)` | Owner todo listings |
+| `comments` | `(workspace_id, todo_id, created_at DESC)` | Todo comment listings |
+| `activities` | `(workspace_id, owner_id, created_at DESC)` | Owner activity listings |
 
 ## Relationships and behavior
 
 ```mermaid
 erDiagram
+    WORKSPACES ||--o{ USERS : contains
+    WORKSPACES ||--o{ TODOS : contains
     USERS ||--o{ TODOS : owns
     USERS }o--o{ TODOS : assigned_to
     TODOS ||--o{ COMMENTS : has

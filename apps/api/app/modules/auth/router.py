@@ -1,11 +1,17 @@
+from typing import Any
+
+from app.dependencies.authorization import get_admin_user
 from app.dependencies.database import get_database
 from app.modules.auth.controller import login, logout, refresh, register
 from app.modules.auth.schemas import (
     LoginRequest,
+    MemberRegisterRequest,
     RefreshRequest,
     RegisterRequest,
     TokenResponse,
 )
+from app.modules.auth.service import register_member
+from app.modules.users.schemas import UserRead
 from fastapi import APIRouter, Depends, status
 from pymongo.database import Database
 
@@ -22,6 +28,15 @@ def register_endpoint(
     database: Database = Depends(get_database),
 ) -> TokenResponse:
     return register(database, payload)
+
+
+@router.post("/register/member", response_model=UserRead, status_code=201)
+def register_member_endpoint(
+    payload: MemberRegisterRequest,
+    database: Database = Depends(get_database),
+    user: dict[str, Any] = Depends(get_admin_user),
+) -> UserRead:
+    return register_member(database, payload, user)
 
 
 @router.post("/login", response_model=TokenResponse)

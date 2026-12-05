@@ -87,7 +87,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{$randomEmail}}\",\n  \"name\": \"Workspace API User\",\n  \"password\": \"change-this-password\"\n}",
+              "raw": "{\n  \"email\": \"{{$randomEmail}}\",\n  \"name\": \"Workspace API User\",\n  \"password\": \"change-this-password\",\n  \"workspace_name\": \"Example Workspace\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -126,7 +126,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"access_token\": \"<access-token>\",\n  \"refresh_token\": \"<refresh-token>\",\n  \"token_type\": \"bearer\",\n  \"user\": {\n    \"id\": \"64a000000000000000000001\",\n    \"email\": \"postman@example.com\",\n    \"name\": \"Workspace API User\",\n    \"role\": \"user\",\n    \"created_at\": \"2026-01-15T10:30:00Z\"\n  }\n}",
+              "body": "{\n  \"access_token\": \"<access-token>\",\n  \"refresh_token\": \"<refresh-token>\",\n  \"token_type\": \"bearer\",\n  \"user\": {\n    \"id\": \"64a000000000000000000001\",\n    \"email\": \"postman@example.com\",\n    \"name\": \"Workspace API User\",\n    \"role\": \"owner\",\n    \"workspace_id\": \"64a000000000000000000002\",\n    \"created_at\": \"2026-01-15T10:30:00Z\"\n  }\n}",
               "originalRequest": {
                 "auth": {
                   "type": "noauth"
@@ -140,7 +140,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{$randomEmail}}\",\n  \"name\": \"Workspace API User\",\n  \"password\": \"change-this-password\"\n}",
+                  "raw": "{\n  \"email\": \"{{$randomEmail}}\",\n  \"name\": \"Workspace API User\",\n  \"password\": \"change-this-password\",\n  \"workspace_name\": \"Example Workspace\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -176,7 +176,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"email\": \"not-an-email\",\n  \"name\": \"Postman Example\",\n  \"password\": \"valid-password\"\n}",
+                  "raw": "{\n  \"email\": \"not-an-email\",\n  \"name\": \"Postman Example\",\n  \"password\": \"valid-password\",\n  \"workspace_name\": \"Example Workspace\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
