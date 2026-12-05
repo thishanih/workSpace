@@ -1,7 +1,6 @@
 from typing import Any
 
 from app.dependencies.auth import get_current_user
-from app.dependencies.authorization import get_admin_user
 from app.dependencies.database import get_database
 from app.modules.todos.controller import (
     add_todo,
@@ -31,7 +30,7 @@ def create_todo(
     database: Database = Depends(get_database),
     user: dict[str, Any] = Depends(get_current_user),
 ) -> TodoRead:
-    return add_todo(database, str(user["_id"]), payload, user)
+    return add_todo(database, str(user["_id"]), payload)
 
 
 @router.get("")
@@ -75,7 +74,7 @@ def assign_todo_to_user_by_id(
     todo_id: str,
     payload: TodoAssigneeUpdate,
     database: Database = Depends(get_database),
-    user: dict[str, Any] = Depends(get_admin_user),
+    user: dict[str, Any] = Depends(get_current_user),
 ) -> TodoRead:
     return assign_todo_to_user(database, todo_id, str(user["_id"]), payload)
 
