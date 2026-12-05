@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { BoopFace } from "boopface";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { cn } from "cn";
 
 export type BoopFaceView = "2d" | "3d";
 export type BoopFaceMotion = "auto" | "reduce" | "full";
@@ -88,7 +89,10 @@ export default function BoopFaceAvatar({
   return (
     <Avatar
       aria-label={name}
-      className={className}
+      className={cn(
+        "border border-white/70 shadow-md backdrop-blur-md",
+        className,
+      )}
       role="img"
       style={style}
       title={name}
