@@ -30,8 +30,9 @@ def get_todos(
     owner_id: str,
     page: int,
     page_size: int,
+    search: str | None = None,
 ) -> dict[str, Any]:
-    return list_todos(database, owner_id, page, page_size)
+    return list_todos(database, owner_id, page, page_size, search)
 
 
 def get_todo(database: Database, todo_id: str, owner_id: str) -> TodoRead:

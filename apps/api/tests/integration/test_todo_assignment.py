@@ -33,6 +33,10 @@ def test_admin_can_assign_todo_and_assignee_can_read_it(
         "id": assignee["user"]["id"],
         "name": assignee["user"]["name"],
     }
+    assert response.json()["creator"] == {
+        "id": owner["user"]["id"],
+        "name": owner["user"]["name"],
+    }
     assert response.json()["id"] == todo["id"]
 
     assigned_list = client.get(
@@ -43,6 +47,7 @@ def test_admin_can_assign_todo_and_assignee_can_read_it(
     assert assigned_list.json()["total"] == 1
     assert assigned_list.json()["items"][0]["id"] == todo["id"]
     assert assigned_list.json()["items"][0]["assignee"] == response.json()["assignee"]
+    assert assigned_list.json()["items"][0]["creator"] == response.json()["creator"]
 
     assigned_read = client.get(
         f"/api/todos/{todo['id']}",
@@ -50,6 +55,7 @@ def test_admin_can_assign_todo_and_assignee_can_read_it(
     )
     assert assigned_read.status_code == 200, assigned_read.text
     assert assigned_read.json()["assignee"] == response.json()["assignee"]
+    assert assigned_read.json()["creator"] == response.json()["creator"]
 
 
 def test_regular_user_cannot_assign_todos(

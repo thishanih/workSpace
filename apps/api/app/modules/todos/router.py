@@ -38,10 +38,11 @@ def create_todo(
 def list_todos(
     page: PageNumber = 1,
     page_size: PageSize = 20,
+    search: str | None = None,
     database: Database = Depends(get_database),
     user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
-    return get_todos(database, str(user["_id"]), page, page_size)
+    return get_todos(database, str(user["_id"]), page, page_size, search)
 
 
 @router.get("/{todo_id}", response_model=TodoRead)

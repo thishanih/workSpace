@@ -48,8 +48,14 @@ class TodoAssigneeRead(BaseModel):
     name: str
 
 
+class TodoCreatorRead(BaseModel):
+    id: str
+    name: str
+
+
 class TodoRead(BaseModel):
     id: str
+    creator: TodoCreatorRead | None = None
     assignee_id: str | None = None
     assignee: TodoAssigneeRead | None = None
     title: str

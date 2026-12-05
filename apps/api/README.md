@@ -58,7 +58,10 @@ registration, and login, endpoints require
 | `GET` | `/activities/{activity_id}` | Read an activity |
 
 Todo, comment, and activity list endpoints accept `page` and `page_size`
-parameters. The activity list also accepts `todo_id`. See the root
+parameters. The todo list also accepts an optional `search` parameter that
+matches case-insensitive substrings in titles and descriptions. The activity
+list accepts `todo_id`. Todo responses include a nested `creator` object with
+the creator's ID and name. See the root
 [README](../../README.md#api-endpoints) for endpoint permissions, response
 details, validation behavior, and local setup.
 

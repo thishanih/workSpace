@@ -12,10 +12,12 @@ This feature consumes existing authenticated endpoints; it does not add or modif
 
 ## List Todos
 
-`GET /api/todos?page={page}&page_size=100`
+`GET /api/todos?page={page}&page_size=100&search={search}`
 
 - Authentication: required.
 - `page` is 1-based; `page_size` must be between 1 and 100.
+- `search` is optional and matches case-insensitive substrings in title and description.
+- An empty or whitespace-only `search` value does not filter results.
 - The web client requests subsequent pages until the number of loaded items reaches `total`.
 - Success response:
 
@@ -24,6 +26,10 @@ This feature consumes existing authenticated endpoints; it does not add or modif
   "items": [
     {
       "id": "string",
+      "creator": {
+        "id": "string",
+        "name": "string"
+      },
       "title": "string",
       "description": "string",
       "status": "pending",
@@ -37,7 +43,11 @@ This feature consumes existing authenticated endpoints; it does not add or modif
 }
 ```
 
-The example shows the fields used by the board; the API also returns `assignee_id` and `assignee` metadata. Nullable and nested values follow the existing API definitions. The endpoint returns todos owned by or assigned to the authenticated user.
+The example shows the fields used by the board; the API also returns creator
+and assignee metadata. The `creator` summary is included on create, list,
+get-by-ID, and update responses. Nullable and nested values follow the existing
+API definitions. The endpoint returns todos owned by or assigned to the
+authenticated user.
 
 ## Create Todo
 

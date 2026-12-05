@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -16,22 +17,24 @@ def _todo_reads(
     database: Database,
     documents: list[dict[str, Any]],
 ) -> list[TodoRead]:
-    assignee_ids = {
-        ObjectId(document["assignee_id"])
+    user_ids = {
+        ObjectId(document[field])
         for document in documents
-        if document.get("assignee_id")
+        for field in ("owner_id", "assignee_id")
+        if document.get(field)
     }
-    assignees = {
+    users = {
         str(user["_id"]): {"id": str(user["_id"]), "name": user["name"]}
         for user in database["users"].find(
-            {"_id": {"$in": list(assignee_ids)}},
+            {"_id": {"$in": list(user_ids)}},
             {"name": 1},
         )
     }
     results = []
     for document in documents:
         todo = serialize_document(document)
-        todo["assignee"] = assignees.get(todo.get("assignee_id"))
+        todo["creator"] = users.get(todo.get("owner_id"))
+        todo["assignee"] = users.get(todo.get("assignee_id"))
         results.append(TodoRead.model_validate(todo))
     return results
 
@@ -104,9 +107,24 @@ def list_todos(
     owner_id: str,
     page: int,
     page_size: int,
+    search: str | None = None,
 ) -> dict[str, Any]:
     collection = database[COLLECTION_NAME]
-    query = {"$or": [{"owner_id": owner_id}, {"assignee_id": owner_id}]}
+    query: dict[str, Any] = {"$or": [{"owner_id": owner_id}, {"assignee_id": owner_id}]}
+    search_term = (search or "").strip()
+    if search_term:
+        pattern = re.escape(search_term)
+        query = {
+            "$and": [
+                query,
+                {
+                    "$or": [
+                        {"title": {"$regex": pattern, "$options": "i"}},
+                        {"description": {"$regex": pattern, "$options": "i"}},
+                    ]
+                },
+            ]
+        }
     offset = (page - 1) * page_size
     documents = list(
         collection.find(query)

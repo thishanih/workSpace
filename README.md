@@ -119,10 +119,12 @@ requests require `Authorization: Bearer <access_token>`.
 | `GET` | `/activities/{activity_id}` | Read an activity |
 
 Todo status values are `pending`, `in_progress`, and `completed`. List endpoints
-accept `page` and `page_size` query parameters. Users can list and read todos
-they own or that are assigned to them. Only owners can delete todos; owners and
-admins can update them. Assignment and admin access require the authenticated
-user's `role` to be `admin`; new registrations always receive the `user` role.
+accept `page` and `page_size` query parameters. `GET /todos` also accepts an
+optional `search` parameter, matching text as a case-insensitive substring of
+todo titles and descriptions. Users can list and read todos they own or that
+are assigned to them. Only owners can delete todos; owners and admins can update them.
+Assignment and admin access require the authenticated user's `role` to be
+`admin`; new registrations always receive the `user` role.
 To provision an administrator, update that user's document in MongoDB, for
 example:
 
@@ -137,11 +139,13 @@ List access remains scoped to owned and assigned todos. The built-in rate
 limiter is process-local; use a shared rate-limiting store if deploying
 multiple workers.
 
-The assignment endpoint accepts `{"assignee_id": "<user-id>"}` and returns the
-updated todo, including its `assignee_id` and an `assignee` summary with the
-user's `id` and `name`. List and read responses include the same summary for
-assigned todos; it is `null` when no user is assigned. The assignee must be an
-existing user. Invalid identifiers and missing users or todos return 404.
+Todo responses include a nested `creator` summary with the creator's `id` and
+`name`. The assignment endpoint accepts `{"assignee_id": "<user-id>"}` and
+returns the updated todo, including its `assignee_id` and an `assignee` summary
+with the user's `id` and `name`. List and read responses include the same
+summary for assigned todos; it is `null` when no user is assigned. The assignee
+must be an existing user. Invalid identifiers and missing users or todos
+return 404.
 
 ### Request validation errors
 
