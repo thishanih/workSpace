@@ -239,7 +239,8 @@ test.describe("authenticated", () => {
     await expect(singleAssigneeAvatar).toBeVisible();
     await expect(headerAvatar).toBeVisible();
     await expect(headerAvatarFace).toHaveAttribute("skin", /^\d{3,4}$/);
-    const headerAvatarSkin = (await headerAvatarFace.getAttribute("skin")) ?? "";
+    const headerAvatarSkin =
+      (await headerAvatarFace.getAttribute("skin")) ?? "";
     await expect(singleAssigneeAvatar).toHaveCSS(
       "background-color",
       await headerAvatar.evaluate(
