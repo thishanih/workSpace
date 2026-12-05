@@ -186,10 +186,10 @@ test.describe("authenticated", () => {
     const secondAvatarFace = assignedCard
       .getByRole("img", { name: "Second Assignee" })
       .locator("boop-face");
-    await expect(firstAvatarFace).toHaveAttribute("color", /^hsl\(/);
+    await expect(firstAvatarFace).toHaveAttribute("skin", /^\d{3,4}$/);
     await expect(firstAvatarFace).toHaveAttribute("motion", "reduce");
-    expect(await firstAvatarFace.getAttribute("color")).not.toBe(
-      await secondAvatarFace.getAttribute("color"),
+    expect(await firstAvatarFace.getAttribute("skin")).not.toBe(
+      await secondAvatarFace.getAttribute("skin"),
     );
     await firstAvatar.hover();
     await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText(
@@ -238,10 +238,9 @@ test.describe("authenticated", () => {
     const headerAvatarFace = headerAvatar.locator("boop-face");
     await expect(singleAssigneeAvatar).toBeVisible();
     await expect(headerAvatar).toBeVisible();
-    await expect(headerAvatarFace).toHaveAttribute("color", /^hsl\(/);
-    const headerAvatarFaceColor =
-      (await headerAvatarFace.getAttribute("color")) ?? "";
-    expect(headerAvatarFaceColor).toMatch(/^hsl\(/);
+    await expect(headerAvatarFace).toHaveAttribute("skin", /^\d{3,4}$/);
+    const headerAvatarSkin =
+      (await headerAvatarFace.getAttribute("skin")) ?? "";
     await expect(singleAssigneeAvatar).toHaveCSS(
       "background-color",
       await headerAvatar.evaluate(
@@ -249,8 +248,8 @@ test.describe("authenticated", () => {
       ),
     );
     await expect(singleAssigneeAvatar.locator("boop-face")).toHaveAttribute(
-      "color",
-      headerAvatarFaceColor,
+      "skin",
+      headerAvatarSkin,
     );
   });
 

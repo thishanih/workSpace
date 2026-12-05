@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { BoopFace } from "boopface";
+import type { BoopFace, BoopFaceSkin } from "boopface";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "cn";
 
@@ -16,17 +16,37 @@ export interface BoopFaceAvatarProps {
   style?: CSSProperties;
 }
 
-let boopFaceLoadPromise: Promise<boolean> | undefined;
+// Preferred avatar skins for specific users.
+const PREFERRED_AVATAR_SKINS: Readonly<Record<string, BoopFaceSkin>> = {
+  thishan: "601",
+};
+
+let boopFaceLoadPromise: Promise<readonly BoopFaceSkin[] | null> | undefined;
 
 function loadBoopFace() {
   boopFaceLoadPromise ??= import("boopface")
-    .then(() => true)
+    .then(({ SKIN_NAMES }) => SKIN_NAMES)
     .catch((error: unknown) => {
       console.error("Unable to load the BoopFace avatar.", error);
-      return false;
+      return null;
     });
 
   return boopFaceLoadPromise;
+}
+
+function getSkinForName(name: string, skins: readonly BoopFaceSkin[]) {
+  const normalizedName = name.trim().toLowerCase();
+  const preferredSkin = PREFERRED_AVATAR_SKINS[normalizedName];
+  if (preferredSkin && skins.includes(preferredSkin)) {
+    return preferredSkin;
+  }
+
+  let hash = 2166136261;
+  for (let index = 0; index < normalizedName.length; index += 1) {
+    hash = Math.imul(hash ^ normalizedName.charCodeAt(index), 16777619);
+  }
+
+  return skins[(hash >>> 0) % skins.length];
 }
 
 function getInitials(name: string) {
@@ -52,12 +72,16 @@ export default function BoopFaceAvatar({
 }: BoopFaceAvatarProps) {
   const faceRef = useRef<BoopFace>(null);
   const [boopFaceReady, setBoopFaceReady] = useState(false);
+  const [availableSkins, setAvailableSkins] = useState<readonly BoopFaceSkin[]>(
+    [],
+  );
 
   useEffect(() => {
     let isMounted = true;
-    void loadBoopFace().then((loaded) => {
-      if (isMounted) {
-        setBoopFaceReady(loaded);
+    void loadBoopFace().then((skins) => {
+      if (isMounted && skins) {
+        setAvailableSkins(skins);
+        setBoopFaceReady(true);
       }
     });
 
@@ -86,6 +110,10 @@ export default function BoopFaceAvatar({
     return () => cancelAnimationFrame(frame);
   }, [boopFaceReady, view]);
 
+  const skin = availableSkins.length
+    ? getSkinForName(name, availableSkins)
+    : undefined;
+
   return (
     <Avatar
       aria-label={name}
@@ -109,8 +137,8 @@ export default function BoopFaceAvatar({
             aria-hidden="true"
             press-squeeze="false"
             size={String(size)}
-            color={color}
-            skin={color ? undefined : "405"}
+            color={skin ? undefined : color}
+            skin={skin}
             motion={motion}
           />
         ) : (
