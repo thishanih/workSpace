@@ -140,12 +140,13 @@ limiter is process-local; use a shared rate-limiting store if deploying
 multiple workers.
 
 Todo responses include a nested `creator` summary with the creator's `id` and
-`name`. The assignment endpoint accepts `{"assignee_id": "<user-id>"}` and
-returns the updated todo, including its `assignee_id` and an `assignee` summary
-with the user's `id` and `name`. List and read responses include the same
-summary for assigned todos; it is `null` when no user is assigned. The assignee
-must be an existing user. Invalid identifiers and missing users or todos
-return 404.
+`name`, plus an `assignees` array of `{id, name}` summaries.
+The `POST /todos` body may include `assignee_ids`; an empty or omitted list
+creates an unassigned todo, while only admins may provide assignees. The
+admin-only assignment endpoint also accepts
+`{"assignee_ids": ["<user-id>", "<another-user-id>"]}`. Every assignee can list
+and read the todo. All assignee IDs must identify existing users; invalid
+identifiers and missing users or todos return 404.
 
 ### Request validation errors
 

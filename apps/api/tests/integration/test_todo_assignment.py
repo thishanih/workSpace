@@ -24,15 +24,17 @@ def test_admin_can_assign_todo_and_assignee_can_read_it(
     response = client.put(
         f"/api/todos/{todo['id']}/assignee",
         headers={"Authorization": f"Bearer {admin['access_token']}"},
-        json={"assignee_id": assignee["user"]["id"]},
+        json={"assignee_ids": [assignee["user"]["id"]]},
     )
 
     assert response.status_code == 200, response.text
-    assert response.json()["assignee_id"] == assignee["user"]["id"]
-    assert response.json()["assignee"] == {
+    assert "assignee_ids" not in response.json()
+    assert "assignee_id" not in response.json()
+    assert "assignee" not in response.json()
+    assert response.json()["assignees"] == [{
         "id": assignee["user"]["id"],
         "name": assignee["user"]["name"],
-    }
+    }]
     assert response.json()["creator"] == {
         "id": owner["user"]["id"],
         "name": owner["user"]["name"],
@@ -46,7 +48,7 @@ def test_admin_can_assign_todo_and_assignee_can_read_it(
     assert assigned_list.status_code == 200, assigned_list.text
     assert assigned_list.json()["total"] == 1
     assert assigned_list.json()["items"][0]["id"] == todo["id"]
-    assert assigned_list.json()["items"][0]["assignee"] == response.json()["assignee"]
+    assert assigned_list.json()["items"][0]["assignees"] == response.json()["assignees"]
     assert assigned_list.json()["items"][0]["creator"] == response.json()["creator"]
 
     assigned_read = client.get(
@@ -54,8 +56,178 @@ def test_admin_can_assign_todo_and_assignee_can_read_it(
         headers={"Authorization": f"Bearer {assignee['access_token']}"},
     )
     assert assigned_read.status_code == 200, assigned_read.text
-    assert assigned_read.json()["assignee"] == response.json()["assignee"]
+    assert assigned_read.json()["assignees"] == response.json()["assignees"]
     assert assigned_read.json()["creator"] == response.json()["creator"]
+
+
+def test_admin_can_assign_multiple_users_and_each_can_read_todo(
+    client: TestClient,
+    register_user,
+    create_todo,
+    database,
+) -> None:
+    owner = register_user("multiple-assignment-owner@example.com")
+    admin = register_user("multiple-assignment-admin@example.com")
+    first_assignee = register_user("multiple-assignment-first@example.com")
+    second_assignee = register_user("multiple-assignment-second@example.com")
+    _promote_to_admin(database, "multiple-assignment-admin@example.com")
+    todo = create_todo(owner["access_token"], title="Shared task")
+
+    response = client.put(
+        f"/api/todos/{todo['id']}/assignee",
+        headers={"Authorization": f"Bearer {admin['access_token']}"},
+        json={
+            "assignee_ids": [
+                first_assignee["user"]["id"],
+                second_assignee["user"]["id"],
+            ]
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert "assignee_id" not in result
+    assert "assignee_ids" not in result
+    assert "assignee" not in result
+    assert result["assignees"] == [
+        {"id": first_assignee["user"]["id"], "name": first_assignee["user"]["name"]},
+        {"id": second_assignee["user"]["id"], "name": second_assignee["user"]["name"]},
+    ]
+
+    for assignee in (first_assignee, second_assignee):
+        assigned_list = client.get(
+            "/api/todos",
+            headers={"Authorization": f"Bearer {assignee['access_token']}"},
+        )
+        assert assigned_list.status_code == 200, assigned_list.text
+        assert assigned_list.json()["total"] == 1
+        assert assigned_list.json()["items"][0]["id"] == todo["id"]
+
+        assigned_read = client.get(
+            f"/api/todos/{todo['id']}",
+            headers={"Authorization": f"Bearer {assignee['access_token']}"},
+        )
+        assert assigned_read.status_code == 200, assigned_read.text
+        assert "assignee_ids" not in assigned_read.json()
+        assert assigned_read.json()["assignees"] == result["assignees"]
+
+
+def test_admin_can_create_todo_with_optional_assignees(
+    client: TestClient,
+    register_user,
+    database,
+) -> None:
+    admin = register_user("create-assignee-admin@example.com")
+    first_assignee = register_user("create-assignee-first@example.com")
+    second_assignee = register_user("create-assignee-second@example.com")
+    _promote_to_admin(database, "create-assignee-admin@example.com")
+
+    response = client.post(
+        "/api/todos",
+        headers={"Authorization": f"Bearer {admin['access_token']}"},
+        json={
+            "title": "Create shared todo",
+            "assignee_ids": [
+                first_assignee["user"]["id"],
+                second_assignee["user"]["id"],
+            ],
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    todo = response.json()
+    assert "assignee_ids" not in todo
+    assert todo["assignees"] == [
+        {"id": first_assignee["user"]["id"], "name": first_assignee["user"]["name"]},
+        {"id": second_assignee["user"]["id"], "name": second_assignee["user"]["name"]},
+    ]
+    assert "assignee" not in todo
+
+
+def test_regular_user_cannot_create_todo_with_assignees(
+    client: TestClient,
+    register_user,
+) -> None:
+    owner = register_user("create-assignee-denied-owner@example.com")
+    assignee = register_user("create-assignee-denied-user@example.com")
+
+    response = client.post(
+        "/api/todos",
+        headers={"Authorization": f"Bearer {owner['access_token']}"},
+        json={
+            "title": "Unauthorized assignment",
+            "assignee_ids": [assignee["user"]["id"]],
+        },
+    )
+
+    assert response.status_code == 403, response.text
+
+
+def test_admin_cannot_create_todo_with_unknown_assignee(
+    client: TestClient,
+    register_user,
+    database,
+) -> None:
+    admin = register_user("create-assignee-missing-admin@example.com")
+    _promote_to_admin(database, "create-assignee-missing-admin@example.com")
+
+    response = client.post(
+        "/api/todos",
+        headers={"Authorization": f"Bearer {admin['access_token']}"},
+        json={
+            "title": "Invalid assignee",
+            "assignee_ids": ["64a000000000000000000099"],
+        },
+    )
+
+    assert response.status_code == 404, response.text
+
+
+def test_admin_cannot_assign_same_user_twice(
+    client: TestClient,
+    register_user,
+    create_todo,
+    database,
+) -> None:
+    owner = register_user("duplicate-assignment-owner@example.com")
+    admin = register_user("duplicate-assignment-admin@example.com")
+    assignee = register_user("duplicate-assignment-user@example.com")
+    _promote_to_admin(database, "duplicate-assignment-admin@example.com")
+    todo = create_todo(owner["access_token"])
+
+    response = client.put(
+        f"/api/todos/{todo['id']}/assignee",
+        headers={"Authorization": f"Bearer {admin['access_token']}"},
+        json={
+            "assignee_ids": [
+                assignee["user"]["id"],
+                assignee["user"]["id"].upper(),
+            ]
+        },
+    )
+
+    assert response.status_code == 422, response.text
+
+
+def test_admin_cannot_use_legacy_single_assignee_field(
+    client: TestClient,
+    register_user,
+    create_todo,
+    database,
+) -> None:
+    owner = register_user("legacy-assignment-owner@example.com")
+    admin = register_user("legacy-assignment-admin@example.com")
+    assignee = register_user("legacy-assignment-user@example.com")
+    _promote_to_admin(database, "legacy-assignment-admin@example.com")
+    todo = create_todo(owner["access_token"])
+
+    response = client.put(
+        f"/api/todos/{todo['id']}/assignee",
+        headers={"Authorization": f"Bearer {admin['access_token']}"},
+        json={"assignee_id": assignee["user"]["id"]},
+    )
+
+    assert response.status_code == 422, response.text
 
 
 def test_regular_user_cannot_assign_todos(
@@ -70,7 +242,7 @@ def test_regular_user_cannot_assign_todos(
     response = client.put(
         f"/api/todos/{todo['id']}/assignee",
         headers={"Authorization": f"Bearer {owner['access_token']}"},
-        json={"assignee_id": assignee["user"]["id"]},
+        json={"assignee_ids": [assignee["user"]["id"]]},
     )
 
     assert response.status_code == 403, response.text
@@ -90,7 +262,7 @@ def test_admin_cannot_assign_todo_to_unknown_user(
     response = client.put(
         f"/api/todos/{todo['id']}/assignee",
         headers={"Authorization": f"Bearer {admin['access_token']}"},
-        json={"assignee_id": "64a000000000000000000099"},
+        json={"assignee_ids": ["64a000000000000000000099"]},
     )
 
     assert response.status_code == 404, response.text

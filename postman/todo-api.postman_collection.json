@@ -459,7 +459,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"64a000000000000000000002\",\n      \"creator\": {\n        \"id\": \"64a000000000000000000001\",\n        \"name\": \"Workspace API User\"\n      },\n      \"assignee_id\": \"64a000000000000000000003\",\n      \"assignee\": {\n        \"id\": \"64a000000000000000000003\",\n        \"name\": \"Assigned Workspace User\"\n      },\n      \"title\": \"Try the Workspace API\",\n      \"description\": \"Created from Postman\",\n      \"status\": \"pending\",\n      \"created_at\": \"2026-01-15T10:35:00Z\",\n      \"updated_at\": \"2026-01-15T10:35:00Z\"\n    }\n  ],\n  \"page\": 1,\n  \"page_size\": 20,\n  \"total\": 1\n}",
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"64a000000000000000000002\",\n      \"creator\": {\n        \"id\": \"64a000000000000000000001\",\n        \"name\": \"Workspace API User\"\n      },\n      \"assignees\": [\n        {\n          \"id\": \"64a000000000000000000003\",\n          \"name\": \"Assigned Workspace User\"\n        }\n      ],\n      \"title\": \"Try the Workspace API\",\n      \"description\": \"Created from Postman\",\n      \"status\": \"pending\",\n      \"created_at\": \"2026-01-15T10:35:00Z\",\n      \"updated_at\": \"2026-01-15T10:35:00Z\"\n    }\n  ],\n  \"page\": 1,\n  \"page_size\": 20,\n  \"total\": 1\n}",
               "originalRequest": {
                 "method": "GET",
                 "url": "{{baseUrl}}/api/todos?page=1&page_size=20&search={{search}}"
@@ -497,7 +497,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Try the Workspace API\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"pending\"\n}",
+              "raw": "{\n  \"title\": \"Try the Workspace API\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"pending\",\n  \"assignee_ids\": [\"{{assigneeId}}\"]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -506,6 +506,7 @@
             },
             "url": "{{baseUrl}}/api/todos"
           },
+          "description": "Admins may optionally provide assignee_ids. Omit the field or send an empty list to create an unassigned todo.",
           "event": [
             {
               "listen": "test",
@@ -533,7 +534,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"64a000000000000000000002\",\n  \"creator\": {\n    \"id\": \"64a000000000000000000001\",\n    \"name\": \"Workspace API User\"\n  },\n  \"assignee_id\": \"64a000000000000000000003\",\n  \"assignee\": {\n    \"id\": \"64a000000000000000000003\",\n    \"name\": \"Assigned Workspace User\"\n  },\n  \"title\": \"Try the Workspace API\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"pending\",\n  \"created_at\": \"2026-01-15T10:35:00Z\",\n  \"updated_at\": \"2026-01-15T10:35:00Z\"\n}",
+              "body": "{\n  \"id\": \"64a000000000000000000002\",\n  \"creator\": {\n    \"id\": \"64a000000000000000000001\",\n    \"name\": \"Workspace API User\"\n  },\n  \"assignees\": [\n    {\n      \"id\": \"64a000000000000000000003\",\n      \"name\": \"Assigned Workspace User\"\n    }\n  ],\n  \"title\": \"Try the Workspace API\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"pending\",\n  \"created_at\": \"2026-01-15T10:35:00Z\",\n  \"updated_at\": \"2026-01-15T10:35:00Z\"\n}",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -544,7 +545,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"title\": \"Try the Workspace API\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"pending\"\n}",
+                  "raw": "{\n  \"title\": \"Try the Workspace API\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"pending\",\n  \"assignee_ids\": [\"{{assigneeId}}\"]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -608,7 +609,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"64a000000000000000000002\",\n  \"creator\": {\n    \"id\": \"64a000000000000000000001\",\n    \"name\": \"Workspace API User\"\n  },\n  \"assignee_id\": null,\n  \"title\": \"Try the Workspace API\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"pending\",\n  \"created_at\": \"2026-01-15T10:35:00Z\",\n  \"updated_at\": \"2026-01-15T10:35:00Z\"\n}",
+              "body": "{\n  \"id\": \"64a000000000000000000002\",\n  \"creator\": {\n    \"id\": \"64a000000000000000000001\",\n    \"name\": \"Workspace API User\"\n  },\n  \"assignees\": [],\n  \"title\": \"Try the Workspace API\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"pending\",\n  \"created_at\": \"2026-01-15T10:35:00Z\",\n  \"updated_at\": \"2026-01-15T10:35:00Z\"\n}",
               "originalRequest": {
                 "method": "GET",
                 "url": "{{baseUrl}}/api/todos/{{todoId}}"
@@ -650,7 +651,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"64a000000000000000000002\",\n  \"creator\": {\n    \"id\": \"64a000000000000000000001\",\n    \"name\": \"Workspace API User\"\n  },\n  \"assignee_id\": null,\n  \"title\": \"Try the Workspace API\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"completed\",\n  \"created_at\": \"2026-01-15T10:35:00Z\",\n  \"updated_at\": \"2026-01-15T10:40:00Z\"\n}",
+              "body": "{\n  \"id\": \"64a000000000000000000002\",\n  \"creator\": {\n    \"id\": \"64a000000000000000000001\",\n    \"name\": \"Workspace API User\"\n  },\n  \"assignees\": [],\n  \"title\": \"Try the Workspace API\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"completed\",\n  \"created_at\": \"2026-01-15T10:35:00Z\",\n  \"updated_at\": \"2026-01-15T10:40:00Z\"\n}",
               "originalRequest": {
                 "method": "PATCH",
                 "header": [
@@ -685,7 +686,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"assignee_id\": \"{{assigneeId}}\"\n}",
+              "raw": "{\n  \"assignee_ids\": [\"{{assigneeId}}\"]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -707,7 +708,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"64a000000000000000000002\",\n  \"creator\": {\n    \"id\": \"64a000000000000000000001\",\n    \"name\": \"Workspace API User\"\n  },\n  \"assignee_id\": \"64a000000000000000000003\",\n  \"assignee\": {\n    \"id\": \"64a000000000000000000003\",\n    \"name\": \"Assigned Workspace User\"\n  },\n  \"title\": \"Try the Workspace API\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"completed\",\n  \"created_at\": \"2026-01-15T10:35:00Z\",\n  \"updated_at\": \"2026-01-15T10:45:00Z\"\n}",
+              "body": "{\n  \"id\": \"64a000000000000000000002\",\n  \"creator\": {\n    \"id\": \"64a000000000000000000001\",\n    \"name\": \"Workspace API User\"\n  },\n  \"assignees\": [\n    {\n      \"id\": \"64a000000000000000000003\",\n      \"name\": \"Assigned Workspace User\"\n    }\n  ],\n  \"title\": \"Try the Workspace API\",\n  \"description\": \"Created from Postman\",\n  \"status\": \"completed\",\n  \"created_at\": \"2026-01-15T10:35:00Z\",\n  \"updated_at\": \"2026-01-15T10:45:00Z\"\n}",
               "originalRequest": {
                 "method": "PUT",
                 "header": [
@@ -718,7 +719,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"assignee_id\": \"{{assigneeId}}\"\n}",
+                  "raw": "{\n  \"assignee_ids\": [\"{{assigneeId}}\"]\n}",
                   "options": {
                     "raw": {
                       "language": "json"

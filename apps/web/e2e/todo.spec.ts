@@ -3,10 +3,13 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 const validRefreshToken = "eyJhbGciOiJub25lIn0.eyJleHAiOjQxMDI0NDQ4MDB9.";
 const rotatedRefreshToken = "eyJhbGciOiJub25lIn0.eyJleHAiOjQxMzM5ODA4MDB9.";
 
+type TodoAssigneeFixture = { id: string; name: string };
+type TodoAssigneeInput = TodoAssigneeFixture | TodoAssigneeFixture[] | null;
+
 type TodoFixture = {
   id: string;
-  assignee_id: string | null;
-  assignee: { id: string; name: string } | null;
+  creator: { id: string; name: string } | null;
+  assignees: TodoAssigneeFixture[];
   title: string;
   description: string | null;
   status: "pending" | "in_progress" | "completed";
@@ -19,11 +22,18 @@ function makeTodo(
   title: string,
   status: TodoFixture["status"],
   description: string | null = null,
+  assignee: TodoAssigneeInput = null,
 ): TodoFixture {
+  const assignees = Array.isArray(assignee)
+    ? assignee
+    : assignee
+      ? [assignee]
+      : [];
+
   return {
     id,
-    assignee_id: null,
-    assignee: null,
+    creator: { id: "user-1", name: "Todo User" },
+    assignees,
     title,
     description,
     status,
@@ -245,6 +255,112 @@ test("loads todos, creates a todo, and persists a dragged status change", async 
   await expect(reloadedCard.getByTestId("todo-title-background")).toHaveCSS(
     "background-color",
     titleBackgroundColor,
+  );
+});
+
+test("shows the assigned user and creation date in the todo card footer", async ({
+  page,
+}) => {
+  const createdAt = "2026-12-01T00:00:00Z";
+  const todos = [
+    makeTodo("todo-1", "Assigned todo", "pending", null, [
+      { id: "user-2", name: "Assigned User" },
+      { id: "user-3", name: "Second Assignee" },
+      { id: "user-5", name: "Third Assignee" },
+      { id: "user-6", name: "Fourth Assignee" },
+    ]),
+    makeTodo("todo-3", "Single assignee todo", "pending", null, {
+      id: "user-4",
+      name: "Todo User",
+    }),
+    makeTodo("todo-2", "Unassigned todo", "pending"),
+  ];
+  await mockTodoApi(page, todos);
+  await openAuthenticatedDashboard(page);
+
+  const assignedCard = page
+    .locator("article")
+    .filter({ hasText: /^Assigned todo/ });
+  const firstAvatar = assignedCard.getByRole("img", {
+    name: "Assigned User",
+  });
+  await expect(firstAvatar).toBeVisible();
+  const firstAvatarColor = await firstAvatar.evaluate(
+    (avatar) => getComputedStyle(avatar).backgroundColor,
+  );
+  const secondAvatarColor = await assignedCard
+    .getByRole("img", { name: "Second Assignee" })
+    .evaluate((avatar) => getComputedStyle(avatar).backgroundColor);
+  expect(firstAvatarColor).not.toBe(secondAvatarColor);
+  const firstAvatarFace = firstAvatar.locator("boop-face");
+  const secondAvatarFace = assignedCard
+    .getByRole("img", { name: "Second Assignee" })
+    .locator("boop-face");
+  await expect(firstAvatarFace).toHaveAttribute("color", /^hsl\(/);
+  await expect(firstAvatarFace).toHaveAttribute("motion", "reduce");
+  expect(await firstAvatarFace.getAttribute("color")).not.toBe(
+    await secondAvatarFace.getAttribute("color"),
+  );
+  await firstAvatar.hover();
+  await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText(
+    "Assigned User",
+  );
+  await expect(
+    assignedCard.getByRole("img", { name: "Second Assignee" }),
+  ).toBeVisible();
+  await expect(
+    assignedCard.getByRole("img", { name: "Third Assignee" }),
+  ).toBeVisible();
+  const overflowCount = assignedCard.getByRole("button", {
+    name: "1 additional assignee",
+  });
+  await expect(overflowCount).toBeVisible();
+  await overflowCount.hover();
+  await expect(
+    page.locator('[data-slot="tooltip-content"][data-open]'),
+  ).toHaveText("Fourth Assignee");
+  await expect(
+    assignedCard.getByRole("img", { name: "Fourth Assignee" }),
+  ).toHaveCount(0);
+  const createdTime = assignedCard.locator("time");
+  await expect(createdTime).toHaveAttribute("datetime", createdAt);
+  await expect(createdTime).not.toBeEmpty();
+
+  const unassignedCard = page
+    .locator("article")
+    .filter({ hasText: /^Unassigned todo/ });
+  await expect(
+    unassignedCard.getByText("Assigned to", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    unassignedCard.getByText("Unassigned", { exact: true }),
+  ).toBeVisible();
+
+  const singleAssigneeCard = page
+    .locator("article")
+    .filter({ hasText: /^Single assignee todo/ });
+  const singleAssigneeAvatar = singleAssigneeCard.getByRole("img", {
+    name: "Todo User",
+  });
+  const headerAvatar = page.locator("header").getByRole("img", {
+    name: "Todo User",
+  });
+  const headerAvatarFace = headerAvatar.locator("boop-face");
+  await expect(singleAssigneeAvatar).toBeVisible();
+  await expect(headerAvatar).toBeVisible();
+  await expect(headerAvatarFace).toHaveAttribute("color", /^hsl\(/);
+  const headerAvatarFaceColor =
+    (await headerAvatarFace.getAttribute("color")) ?? "";
+  expect(headerAvatarFaceColor).toMatch(/^hsl\(/);
+  await expect(singleAssigneeAvatar).toHaveCSS(
+    "background-color",
+    await headerAvatar.evaluate(
+      (avatar) => getComputedStyle(avatar).backgroundColor,
+    ),
+  );
+  await expect(singleAssigneeAvatar.locator("boop-face")).toHaveAttribute(
+    "color",
+    headerAvatarFaceColor,
   );
 });
 

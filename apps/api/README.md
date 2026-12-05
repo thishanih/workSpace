@@ -45,7 +45,7 @@ registration, and login, endpoints require
 | `GET` | `/users/me` | Read the current user's profile |
 | `PATCH` | `/users/me` | Update the current user's name |
 | `GET` | `/todos` | List accessible todos |
-| `POST` | `/todos` | Create a todo |
+| `POST` | `/todos` | Create a todo; admins may optionally provide `assignee_ids` |
 | `GET` | `/todos/{todo_id}` | Read a todo |
 | `PATCH` | `/todos/{todo_id}` | Update a todo |
 | `PUT` | `/todos/{todo_id}/assignee` | Assign a todo (admins only) |

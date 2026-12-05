@@ -16,6 +16,14 @@ class TodoCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     status: TodoStatus = TodoStatus.pending
+    assignee_ids: list[str] = Field(default_factory=list)
+
+    @field_validator("assignee_ids")
+    @classmethod
+    def require_unique_assignees(cls, value: list[str]) -> list[str]:
+        if len({assignee_id.lower() for assignee_id in value}) != len(value):
+            raise ValueError("Assignee IDs must be unique.")
+        return value
 
 
 class TodoUpdate(BaseModel):
@@ -40,7 +48,17 @@ class TodoUpdate(BaseModel):
 
 
 class TodoAssigneeUpdate(BaseModel):
-    assignee_id: str = Field(min_length=1)
+    model_config = ConfigDict(extra="forbid")
+
+    assignee_ids: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def require_unique_assignees(self) -> "TodoAssigneeUpdate":
+        if len({assignee_id.lower() for assignee_id in self.assignee_ids}) != len(
+            self.assignee_ids
+        ):
+            raise ValueError("Assignee IDs must be unique.")
+        return self
 
 
 class TodoAssigneeRead(BaseModel):
@@ -56,8 +74,7 @@ class TodoCreatorRead(BaseModel):
 class TodoRead(BaseModel):
     id: str
     creator: TodoCreatorRead | None = None
-    assignee_id: str | None = None
-    assignee: TodoAssigneeRead | None = None
+    assignees: list[TodoAssigneeRead] = Field(default_factory=list)
     title: str
     description: str | None
     status: TodoStatus

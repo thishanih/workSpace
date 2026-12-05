@@ -31,7 +31,7 @@ def create_todo(
     database: Database = Depends(get_database),
     user: dict[str, Any] = Depends(get_current_user),
 ) -> TodoRead:
-    return add_todo(database, str(user["_id"]), payload)
+    return add_todo(database, str(user["_id"]), payload, user)
 
 
 @router.get("")

@@ -20,6 +20,9 @@ def test_todo_can_be_created_listed_read_updated_and_deleted(
     assert todo["description"] == payload["description"]
     assert todo["status"] == "pending"
     assert todo["id"]
+    assert todo["assignees"] == []
+    assert "assignee_ids" not in todo
+    assert "assignee" not in todo
     assert todo["creator"] == {
         "id": account["user"]["id"],
         "name": account["user"]["name"],
@@ -29,11 +32,15 @@ def test_todo_can_be_created_listed_read_updated_and_deleted(
     assert listed.status_code == 200, listed.text
     assert listed.json()["total"] == 1
     assert listed.json()["items"][0]["id"] == todo["id"]
+    assert "assignee_ids" not in listed.json()["items"][0]
+    assert listed.json()["items"][0]["assignees"] == []
     assert listed.json()["items"][0]["creator"] == todo["creator"]
 
     read = client.get(f"/api/todos/{todo['id']}", headers=headers)
     assert read.status_code == 200, read.text
     assert read.json()["id"] == todo["id"]
+    assert "assignee_ids" not in read.json()
+    assert read.json()["assignees"] == []
     assert read.json()["creator"] == todo["creator"]
 
     updated = client.patch(

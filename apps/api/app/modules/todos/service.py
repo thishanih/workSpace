@@ -18,10 +18,14 @@ def _todo_reads(
     documents: list[dict[str, Any]],
 ) -> list[TodoRead]:
     user_ids = {
-        ObjectId(document[field])
+        ObjectId(user_id)
         for document in documents
-        for field in ("owner_id", "assignee_id")
-        if document.get(field)
+        for user_id in [
+            document.get("owner_id"),
+            *document.get("assignee_ids", []),
+            document.get("assignee_id"),
+        ]
+        if user_id
     }
     users = {
         str(user["_id"]): {"id": str(user["_id"]), "name": user["name"]}
@@ -33,8 +37,19 @@ def _todo_reads(
     results = []
     for document in documents:
         todo = serialize_document(document)
+        assignee_ids = list(
+            dict.fromkeys(
+                [
+                    *todo.get("assignee_ids", []),
+                    *([todo["assignee_id"]] if todo.get("assignee_id") else []),
+                ]
+            )
+        )
+        assignees = [
+            users[assignee_id] for assignee_id in assignee_ids if assignee_id in users
+        ]
         todo["creator"] = users.get(todo.get("owner_id"))
-        todo["assignee"] = users.get(todo.get("assignee_id"))
+        todo["assignees"] = assignees
         results.append(TodoRead.model_validate(todo))
     return results
 
@@ -66,7 +81,11 @@ def get_accessible_todo(
     document = database[COLLECTION_NAME].find_one(
         {
             "_id": object_id,
-            "$or": [{"owner_id": user_id}, {"assignee_id": user_id}],
+            "$or": [
+                {"owner_id": user_id},
+                {"assignee_id": user_id},
+                {"assignee_ids": user_id},
+            ],
         }
     )
     if document is None:
@@ -79,10 +98,12 @@ def create_todo(
     owner_id: str,
     payload: TodoCreate,
 ) -> TodoRead:
+    assignee_ids, assignee_users = _resolve_assignees(database, payload.assignee_ids)
     now = datetime.now(timezone.utc)
     document = {
         "owner_id": owner_id,
         **payload.model_dump(mode="json"),
+        "assignee_ids": assignee_ids,
         "created_at": now,
         "updated_at": now,
     }
@@ -99,6 +120,20 @@ def create_todo(
         entity_id=todo_id,
         summary=f"Created todo: {payload.title}",
     )
+    if assignee_ids:
+        assigned_emails = ", ".join(
+            assignee_users[user_id]["email"] for user_id in assignee_ids
+        )
+        record_activity(
+            database,
+            owner_id=owner_id,
+            actor_id=owner_id,
+            todo_id=todo_id,
+            action="assigned",
+            entity_type="todo",
+            entity_id=todo_id,
+            summary=f"Assigned todo to {assigned_emails}: {payload.title}",
+        )
     return _todo_read(database, document)
 
 
@@ -110,7 +145,13 @@ def list_todos(
     search: str | None = None,
 ) -> dict[str, Any]:
     collection = database[COLLECTION_NAME]
-    query: dict[str, Any] = {"$or": [{"owner_id": owner_id}, {"assignee_id": owner_id}]}
+    query: dict[str, Any] = {
+        "$or": [
+            {"owner_id": owner_id},
+            {"assignee_id": owner_id},
+            {"assignee_ids": owner_id},
+        ]
+    }
     search_term = (search or "").strip()
     if search_term:
         pattern = re.escape(search_term)
@@ -180,17 +221,31 @@ def update_todo(
     return _todo_read(database, updated)
 
 
+def _resolve_assignees(
+    database: Database,
+    assignee_ids: list[str],
+) -> tuple[list[str], dict[str, dict[str, Any]]]:
+    user_object_ids = [
+        parse_object_id(assignee_id, "User") for assignee_id in assignee_ids
+    ]
+    users = {
+        str(user["_id"]): user
+        for user in database["users"].find({"_id": {"$in": user_object_ids}})
+    }
+    normalized_assignee_ids = [str(user_id) for user_id in user_object_ids]
+    if any(user_id not in users for user_id in normalized_assignee_ids):
+        raise AppError(404, "User not found.")
+    return normalized_assignee_ids, users
+
+
 def assign_todo(
     database: Database,
     todo_id: str,
-    assignee_id: str,
+    assignee_ids: list[str],
     actor_id: str,
 ) -> TodoRead:
     todo_object_id = parse_object_id(todo_id, "Todo")
-    user_object_id = parse_object_id(assignee_id, "User")
-    user = database["users"].find_one({"_id": user_object_id})
-    if user is None:
-        raise AppError(404, "User not found.")
+    normalized_assignee_ids, users = _resolve_assignees(database, assignee_ids)
 
     todo = database[COLLECTION_NAME].find_one({"_id": todo_object_id})
     if todo is None:
@@ -199,11 +254,20 @@ def assign_todo(
     now = datetime.now(timezone.utc)
     database[COLLECTION_NAME].update_one(
         {"_id": todo_object_id},
-        {"$set": {"assignee_id": str(user_object_id), "updated_at": now}},
+        {
+            "$set": {
+                "assignee_ids": normalized_assignee_ids,
+                "updated_at": now,
+            },
+            "$unset": {"assignee_id": ""},
+        },
     )
     updated = database[COLLECTION_NAME].find_one({"_id": todo_object_id})
     if updated is None:
         raise RuntimeError("The todo disappeared during an assignment.")
+    assigned_emails = ", ".join(
+        users[user_id]["email"] for user_id in normalized_assignee_ids
+    )
     record_activity(
         database,
         owner_id=todo["owner_id"],
@@ -212,7 +276,7 @@ def assign_todo(
         action="assigned",
         entity_type="todo",
         entity_id=todo_id,
-        summary=f"Assigned todo to {user['email']}: {todo['title']}",
+        summary=f"Assigned todo to {assigned_emails}: {todo['title']}",
     )
     return _todo_read(database, updated)
 

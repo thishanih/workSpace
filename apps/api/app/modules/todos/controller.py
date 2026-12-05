@@ -1,5 +1,6 @@
 from typing import Any
 
+from app.dependencies.authorization import get_admin_user
 from app.modules.todos.schemas import (
     TodoAssigneeUpdate,
     TodoCreate,
@@ -21,7 +22,10 @@ def add_todo(
     database: Database,
     owner_id: str,
     payload: TodoCreate,
+    user: dict[str, Any],
 ) -> TodoRead:
+    if payload.assignee_ids:
+        get_admin_user(user)
     return create_todo(database, owner_id, payload)
 
 
@@ -55,7 +59,7 @@ def assign_todo_to_user(
     actor_id: str,
     payload: TodoAssigneeUpdate,
 ) -> TodoRead:
-    return assign_todo(database, todo_id, payload.assignee_id, actor_id)
+    return assign_todo(database, todo_id, payload.assignee_ids, actor_id)
 
 
 def remove_todo(database: Database, todo_id: str, owner_id: str) -> None:

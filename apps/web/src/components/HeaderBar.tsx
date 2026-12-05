@@ -1,9 +1,7 @@
 import { format } from "date-fns";
 import { ChevronDown, LogOut } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { BoopFace } from "boopface";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import BoopFaceAvatar from "@/components/BoopFaceAvatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { getAvatarColors } from "@/helpers/avatar-colors";
 import { useAppStore } from "@/stores";
 
 function getGreeting(hour: number) {
@@ -28,38 +27,8 @@ export default function HeaderBar() {
   const userInfo = useAppStore((state) => state.userInfo);
   const signOut = useAppStore((state) => state.signOut);
   const name = userInfo?.name.trim() || "there";
-  const avatarRef = useRef<BoopFace>(null);
-  const [boopFaceReady, setBoopFaceReady] = useState(false);
+  const avatarColors = getAvatarColors(name);
   const date = new Date();
-
-  useEffect(() => {
-    let isMounted = true;
-    import("boopface")
-      .then(() => {
-        if (isMounted) {
-          setBoopFaceReady(true);
-        }
-      })
-      .catch((error: unknown) => {
-        console.error("Unable to load the BoopFace avatar.", error);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!boopFaceReady) {
-      return;
-    }
-
-    const frame = requestAnimationFrame(() => {
-      avatarRef.current?.setView("3d").setHeadRoundness(85);
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, [boopFaceReady]);
 
   const handleSignOut = () => {
     signOut();
@@ -83,25 +52,14 @@ export default function HeaderBar() {
             aria-label={`Open account menu for ${name}`}
             className="inline-flex min-w-0 shrink-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Avatar className="size-12">
-              <AvatarFallback
-                aria-hidden="true"
-                className="text-sm font-semibold text-muted-foreground"
-              >
-                {boopFaceReady ? (
-                  <boop-face
-                    ref={avatarRef}
-                    antenna-drag="false"
-                    auto-sleep="0"
-                    press-squeeze="false"
-                    size="48"
-                    skin="405"
-                  />
-                ) : (
-                  name.charAt(0).toUpperCase()
-                )}
-              </AvatarFallback>
-            </Avatar>
+            <BoopFaceAvatar
+              className="size-12"
+              color={avatarColors.faceColor}
+              name={name}
+              size={48}
+              style={{ backgroundColor: avatarColors.backgroundColor }}
+              view="3d"
+            />
             <span className="hidden max-w-36 truncate sm:block">{name}</span>
             <ChevronDown
               aria-hidden="true"
