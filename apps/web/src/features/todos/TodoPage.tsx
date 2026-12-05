@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import ConfirmationDialog from "@/components/common/ConfirmationDialog";
+import { useDebounce } from "@/hooks/useDebounce";
 import type { CreateTodoInput, Todo, TodoStatus } from "@/interfaces/todo";
 import TodoFormDialog from "./components/TodoFormDialog";
 import TodoBoard from "./components/TodoBoard";
@@ -12,6 +14,8 @@ import {
 } from "./hooks/useTodos";
 
 export default function TodoPage() {
+  const [searchTerm, setSearchTerm] = useState("");
+  const debouncedSearchTerm = useDebounce(searchTerm);
   const [isAddTodoOpen, setIsAddTodoOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<Todo | null>(null);
   const [todoToDelete, setTodoToDelete] = useState<Todo | null>(null);
@@ -27,7 +31,7 @@ export default function TodoPage() {
     isPending,
     isFetching,
     refetch,
-  } = useTodos();
+  } = useTodos(debouncedSearchTerm);
   const createTodo = useCreateTodo();
   const updateTodo = useUpdateTodo();
   const deleteTodo = useDeleteTodo();
@@ -125,20 +129,32 @@ export default function TodoPage() {
 
   return (
     <main className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col p-6">
-      <header className="mb-6 flex shrink-0 items-center justify-between">
+      <header className="mb-6 flex shrink-0 items-center justify-between gap-x-8">
         <h1 className="text-2xl font-semibold">Todo</h1>
 
-        <Button
-          onClick={() => {
-            setEditingTodo(null);
-            setCreateError(null);
-            setIsAddTodoOpen(true);
-          }}
-          type="button"
-        >
-          Add todo
-        </Button>
+        <div className="flex items-end gap-2">
+          <Input
+            size="sm"
+            aria-label="Search todos"
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder="Search todos..."
+            type="search"
+            value={searchTerm}
+          />
+
+          <Button
+            onClick={() => {
+              setEditingTodo(null);
+              setCreateError(null);
+              setIsAddTodoOpen(true);
+            }}
+            type="button"
+          >
+            Add todo
+          </Button>
+        </div>
       </header>
+
       {isPending ? (
         <p className="py-8 text-center text-muted-foreground" role="status">
           Loading todos...
@@ -202,7 +218,7 @@ export default function TodoPage() {
             open={todoToDelete !== null}
             title="Delete todo?"
           />
-          {todos.length === 0 && (
+          {todos.length === 0 && !debouncedSearchTerm && (
             <p className="mb-4 text-sm text-muted-foreground" role="status">
               No todos yet.
             </p>

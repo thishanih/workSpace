@@ -9,14 +9,18 @@ import type {
 
 const TODO_PAGE_SIZE = 100;
 
-export const GetTodosApi = async (): Promise<Todo[]> => {
+export const GetTodosApi = async (searchTerm = ""): Promise<Todo[]> => {
   const todos: Todo[] = [];
   let page = 1;
   let total = Number.POSITIVE_INFINITY;
 
   while (todos.length < total) {
     const response = await axiosInstance.get<TodoListResponse>("/todos", {
-      params: { page, page_size: TODO_PAGE_SIZE },
+      params: {
+        page,
+        page_size: TODO_PAGE_SIZE,
+        ...(searchTerm ? { search: searchTerm } : {}),
+      },
     });
 
     todos.push(...response.data.items);

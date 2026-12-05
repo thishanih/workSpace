@@ -62,12 +62,21 @@ async function mockTodoApi(
     if (request.method() === "GET") {
       const currentPage = Number(url.searchParams.get("page") ?? "1");
       const pageSize = Number(url.searchParams.get("page_size") ?? "20");
+      const searchTerm =
+        url.searchParams.get("search")?.trim().toLowerCase() ?? "";
+      const matchingTodos = searchTerm
+        ? todos.filter(
+            (todo) =>
+              todo.title.toLowerCase().includes(searchTerm) ||
+              todo.description?.toLowerCase().includes(searchTerm),
+          )
+        : todos;
       const start = (currentPage - 1) * pageSize;
       await fulfillJson(route, 200, {
-        items: todos.slice(start, start + pageSize),
+        items: matchingTodos.slice(start, start + pageSize),
         page: currentPage,
         page_size: pageSize,
-        total: todos.length,
+        total: matchingTodos.length,
       });
       return;
     }
@@ -150,6 +159,40 @@ async function openAuthenticatedDashboard(page: Page) {
   }, validRefreshToken);
   await page.goto("/dashboard");
 }
+
+test("searches todos by title or description", async ({ page }) => {
+  await mockTodoApi(page, [
+    makeTodo("todo-1", "Plan release", "pending", "Review the roadmap"),
+    makeTodo("todo-2", "Write notes", "in_progress", "Release checklist"),
+    makeTodo("todo-3", "Clean desk", "completed"),
+  ]);
+  const searchRequests: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    const searchTerm = url.searchParams.get("search");
+    if (request.method() === "GET" && searchTerm) {
+      searchRequests.push(searchTerm);
+    }
+  });
+  await openAuthenticatedDashboard(page);
+
+  const search = page.getByRole("searchbox", { name: "Search todos" });
+  const todoColumn = page.getByRole("region", { name: "To Do" });
+  const inProgressColumn = page.getByRole("region", { name: "In Progress" });
+
+  await search.fill("RELEASE");
+  await expect.poll(() => searchRequests).toContain("RELEASE");
+  await expect(todoColumn.getByText("Plan release")).toBeVisible();
+  await expect(inProgressColumn.getByText("Write notes")).toBeVisible();
+  await expect(page.getByText("Clean desk")).toHaveCount(0);
+
+  await search.fill("missing todo");
+  await expect.poll(() => searchRequests).toContain("missing todo");
+  await expect(page.getByText("Plan release")).toHaveCount(0);
+
+  await search.fill("");
+  await expect(page.getByText("Clean desk")).toBeVisible();
+});
 
 test("loads todos, creates a todo, and persists a dragged status change", async ({
   page,
