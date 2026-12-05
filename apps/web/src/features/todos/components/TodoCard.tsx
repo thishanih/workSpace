@@ -60,10 +60,12 @@ export default function TodoCard({
       onDragStart={handleDragStart}
     >
       <div
-        className="flex items-start justify-between gap-3 bg-white px-4 py-3"
+        className="flex items-start justify-between gap-3 bg-white px-4 pt-3 pb-2"
         data-testid="todo-title-background"
       >
-        <h3 className="font-semibold text-slate-950">{todo.title}</h3>
+        <h3 className="font-semibold text-slate-950 first-letter:capitalize">
+          {todo.title}
+        </h3>
         {(onStatusChange || onEditTodo || onDeleteTodo) && (
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -107,7 +109,7 @@ export default function TodoCard({
       </div>
 
       {todo.description && (
-        <p className="bg-white px-4 py-3 text-sm text-slate-700">
+        <p className="bg-white px-4 pb-3 text-sm text-slate-700 first-letter:capitalize">
           {todo.description}
         </p>
       )}
