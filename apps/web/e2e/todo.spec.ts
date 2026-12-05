@@ -645,6 +645,28 @@ test("redirects unauthenticated users from protected routes to login", async ({
   ).toBeVisible();
 });
 
+test("revokes the refresh token when signing out", async ({ page }) => {
+  await mockTodoApi(page, []);
+  let logoutPayload: unknown;
+  await page.route("**/api/auth/logout", async (route) => {
+    logoutPayload = route.request().postDataJSON();
+    await route.fulfill({ status: 204 });
+  });
+
+  await openAuthenticatedDashboard(page);
+  await page.getByRole("button", { name: "Open account menu for Todo User" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+
+  await expect(page).toHaveURL(/\/login$/);
+  expect(logoutPayload).toEqual({ refresh_token: validRefreshToken });
+  await expect
+    .poll(() => page.evaluate(() => document.cookie))
+    .not.toContain("accessToken=");
+  await expect
+    .poll(() => page.evaluate(() => document.cookie))
+    .not.toContain("refreshToken=");
+});
+
 test("shows a not found page for unknown routes", async ({ page }) => {
   await openAuthenticatedDashboard(page);
   await page.goto("/missing-page");

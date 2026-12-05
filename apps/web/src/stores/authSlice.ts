@@ -1,5 +1,5 @@
-import { deleteCookie } from "@/helpers/cookies";
-import { LoginUserInfoApi } from "@/services/auth.service";
+import { deleteCookie, getCookie } from "@/helpers/cookies";
+import { LoginUserInfoApi, LogoutApi } from "@/services/auth.service";
 import type { UserInfo } from "@/interfaces/auth";
 import { TokenType } from "@/reusable/enum";
 import toast from "react-hot-toast";
@@ -12,7 +12,7 @@ export interface AuthSlice {
   setUserInfo: (userInfo?: UserInfo) => Promise<void>;
   retryUserInfo: () => Promise<void>;
   clearUserInfo: () => void;
-  signOut: () => void;
+  signOut: () => Promise<void>;
 }
 
 export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
@@ -43,9 +43,14 @@ export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
     deleteCookie(TokenType.REFRESH_TOKEN);
     set({ userInfo: null, isLoading: false, error: null });
   },
-  signOut: () => {
-    deleteCookie(TokenType.ACCESS_TOKEN);
-    deleteCookie(TokenType.REFRESH_TOKEN);
-    set({ userInfo: null, isLoading: false, error: null });
+  signOut: async () => {
+    const refreshToken = getCookie(TokenType.REFRESH_TOKEN);
+    try {
+      if (refreshToken) {
+        await LogoutApi(refreshToken);
+      }
+    } finally {
+      get().clearUserInfo();
+    }
   },
 });

@@ -1,0 +1,116 @@
+# Database Structure
+
+The API stores data in MongoDB using BSON documents. The default database name
+is `todo_api`; `MONGO_URI` and `MONGO_DATABASE` can override the connection
+settings. MongoDB creates an `_id` index for every collection. The application
+initializes the additional indexes listed below when it first accesses the
+database.
+
+## Collections
+
+### `users`
+
+| Field | BSON type | Description |
+| --- | --- | --- |
+| `_id` | ObjectId | User identifier |
+| `email` | string | Normalized, lowercase email; unique |
+| `name` | string | User's display name |
+| `role` | string | `user` or `admin`; new users default to `user` |
+| `password_hash` | string | Hashed password; never returned by the user API |
+| `created_at` | date | Creation time in UTC |
+| `updated_at` | date | Last profile update time in UTC |
+
+### `todos`
+
+| Field | BSON type | Description |
+| --- | --- | --- |
+| `_id` | ObjectId | Todo identifier |
+| `owner_id` | string | ID of the user who owns/created the todo |
+| `title` | string | Required title, maximum 200 characters |
+| `description` | string or null | Optional description, maximum 5,000 characters |
+| `status` | string | `pending`, `in_progress`, or `completed`; defaults to `pending` |
+| `assignee_ids` | array of strings | User IDs assigned to the todo; defaults to an empty array |
+| `created_at` | date | Creation time in UTC |
+| `updated_at` | date | Last todo update time in UTC |
+
+Older todo documents may contain the singular `assignee_id` field. The API
+still recognizes it when checking access and constructing responses; new writes
+use `assignee_ids`.
+
+The API derives `creator` and `assignees` in todo responses by looking up user
+documents. These are response fields, not stored fields.
+
+### `comments`
+
+| Field | BSON type | Description |
+| --- | --- | --- |
+| `_id` | ObjectId | Comment identifier |
+| `todo_id` | string | ID of the related todo |
+| `owner_id` | string | ID of the todo owner |
+| `author_id` | string | ID of the comment author |
+| `body` | string | Comment text, maximum 2,000 characters |
+| `created_at` | date | Creation time in UTC |
+| `updated_at` | date | Last comment update time in UTC |
+
+### `activities`
+
+| Field | BSON type | Description |
+| --- | --- | --- |
+| `_id` | ObjectId | Activity identifier |
+| `owner_id` | string | ID of the user whose activity history contains the entry |
+| `actor_id` | string | ID of the user who performed the action |
+| `todo_id` | string | Related todo ID |
+| `action` | string | Action, such as `created`, `updated`, `assigned`, or `deleted` |
+| `entity_type` | string | Related entity type, currently `todo` or `comment` |
+| `entity_id` | string | ID of the affected entity |
+| `summary` | string | Human-readable activity description |
+| `created_at` | date | Activity time in UTC |
+
+### `refresh_tokens`
+
+| Field | BSON type | Description |
+| --- | --- | --- |
+| `_id` | string | JWT `jti` value; identifies the refresh token |
+| `user_id` | string | ID of the token's user |
+| `expires_at` | date | Expiration time in UTC |
+
+Refresh tokens are single-use: refreshing deletes the consumed token record and
+stores a new one. MongoDB's TTL index removes expired records asynchronously;
+the API also checks the expiration time when consuming a token.
+
+## Indexes
+
+| Collection | Index | Options / purpose |
+| --- | --- | --- |
+| `users` | `email` | Unique |
+| `refresh_tokens` | `expires_at` | TTL index (`expireAfterSeconds: 0`) |
+| `todos` | `(owner_id, created_at DESC)` | Owner todo listings |
+| `comments` | `(todo_id, created_at DESC)` | Todo comment listings |
+| `activities` | `(owner_id, created_at DESC)` | Owner activity listings |
+
+## Relationships and behavior
+
+```mermaid
+erDiagram
+    USERS ||--o{ TODOS : owns
+    USERS }o--o{ TODOS : assigned_to
+    TODOS ||--o{ COMMENTS : has
+    USERS ||--o{ COMMENTS : authors
+    USERS ||--o{ ACTIVITIES : owns
+    USERS ||--o{ ACTIVITIES : acts
+    TODOS ||--o{ ACTIVITIES : relates_to
+    USERS ||--o{ REFRESH_TOKENS : has
+```
+
+The IDs linking collections are stored as strings in document fields; MongoDB
+does not enforce foreign keys. Deleting a todo also deletes its comments and
+records a deletion activity. Activity documents are retained independently.
+
+## Implementation references
+
+- [Database connection and indexes](app/core/database.py)
+- [Database settings](app/core/config.py)
+- [User and authentication persistence](app/modules/auth/service.py)
+- [Todo persistence](app/modules/todos/service.py)
+- [Comment persistence](app/modules/comments/service.py)
+- [Activity persistence](app/modules/activities/service.py)

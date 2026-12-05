@@ -33,8 +33,9 @@ apps/api/
 ## API endpoints
 
 All paths below are prefixed with `/api`. Except for the health check,
-registration, and login, endpoints require
-`Authorization: Bearer <access_token>`.
+registration, login, and logout, endpoints require
+`Authorization: Bearer <access_token>`. Logout uses the current refresh token
+in its request body.
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
@@ -42,6 +43,7 @@ registration, and login, endpoints require
 | `POST` | `/auth/register` | Register and receive access and refresh tokens |
 | `POST` | `/auth/login` | Sign in and receive access and refresh tokens |
 | `POST` | `/auth/refresh` | Rotate a refresh token |
+| `POST` | `/auth/logout` | Revoke the supplied refresh token |
 | `GET` | `/users/me` | Read the current user's profile |
 | `PATCH` | `/users/me` | Update the current user's name |
 | `GET` | `/todos` | List accessible todos |

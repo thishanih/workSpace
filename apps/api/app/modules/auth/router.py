@@ -1,5 +1,5 @@
 from app.dependencies.database import get_database
-from app.modules.auth.controller import login, refresh, register
+from app.modules.auth.controller import login, logout, refresh, register
 from app.modules.auth.schemas import (
     LoginRequest,
     RefreshRequest,
@@ -38,3 +38,11 @@ def refresh_endpoint(
     database: Database = Depends(get_database),
 ) -> TokenResponse:
     return refresh(database, payload)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout_endpoint(
+    payload: RefreshRequest,
+    database: Database = Depends(get_database),
+) -> None:
+    logout(database, payload)

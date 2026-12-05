@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import { ChevronDown, LogOut } from "lucide-react";
+import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import BoopFaceAvatar from "@/components/BoopFaceAvatar";
 import {
@@ -30,9 +31,14 @@ export default function HeaderBar() {
   const avatarColors = getAvatarColors(name);
   const date = new Date();
 
-  const handleSignOut = () => {
-    signOut();
-    navigate("/login", { replace: true });
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+    } catch {
+      toast.error("Could not revoke your session. You were signed out locally.");
+    } finally {
+      navigate("/login", { replace: true });
+    }
   };
 
   return (

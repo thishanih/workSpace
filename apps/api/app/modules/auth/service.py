@@ -112,3 +112,14 @@ def refresh_user_tokens(
         raise AppError(401, "Refresh token is invalid or expired.")
 
     return _token_response(database, user)
+
+
+def revoke_refresh_token(database: Database, payload: RefreshRequest) -> None:
+    decoded = decode_refresh_token(payload.refresh_token)
+    if decoded is None:
+        return
+
+    user_id, token_id = decoded
+    database[REFRESH_TOKEN_COLLECTION].delete_one(
+        {"_id": token_id, "user_id": user_id}
+    )

@@ -20,3 +20,8 @@ export const RefreshTokenApi = (
   axiosInstance.post<AuthTokenResponse>("/auth/refresh", {
     refresh_token: refreshToken,
   });
+
+export const LogoutApi = (refreshToken: string): Promise<ApiResponse<void>> =>
+  axiosInstance.post<void>("/auth/logout", {
+    refresh_token: refreshToken,
+  });

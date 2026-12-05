@@ -94,8 +94,9 @@ named `mongo_data` volume.
 
 ## API endpoints
 
-All endpoints are under `/api`. Except for health, registration, and login,
-requests require `Authorization: Bearer <access_token>`.
+All endpoints are under `/api`. Except for health, registration, login, and
+logout, requests require `Authorization: Bearer <access_token>`. Logout uses the
+current refresh token in its request body.
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
@@ -103,6 +104,7 @@ requests require `Authorization: Bearer <access_token>`.
 | `POST` | `/auth/register` | Register and receive access and refresh tokens |
 | `POST` | `/auth/login` | Sign in and receive access and refresh tokens |
 | `POST` | `/auth/refresh` | Rotate a refresh token and receive a new token pair |
+| `POST` | `/auth/logout` | Revoke the supplied refresh token and sign out this session |
 | `GET` | `/users/me` | Read the current user profile |
 | `PATCH` | `/users/me` | Update the current user's name |
 | `GET` | `/todos` | List the current user's todos |
@@ -162,7 +164,9 @@ tokens. The access token is used by protected requests. When it expires, send
 the current refresh token to `/auth/refresh`; each successful refresh rotates
 the refresh token, so clients must replace both saved tokens with the response.
 Refresh tokens expire after seven days by default (`REFRESH_TOKEN_EXPIRE_DAYS`)
-and can only be used once.
+and can only be used once. To sign out, send the current refresh token to
+`/auth/logout`; repeated logout requests are safe. The client clears both local
+tokens, while an already-issued access token remains valid until it expires.
 
 ## Connect the Postman MCP server in VS Code
 
