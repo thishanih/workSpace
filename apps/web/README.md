@@ -15,6 +15,31 @@ JSON, so the client stores them in JavaScript-readable cookies to support token
 rotation. This is vulnerable to XSS; use backend-managed HttpOnly refresh
 cookies before deploying this authentication flow to production.
 
+## Access from a phone on your Wi-Fi
+
+The dev script already makes Vite reachable on your local network. Connect your
+phone and computer to the same Wi-Fi, then use your computer's LAN IP address
+(find it in the Wi-Fi details in System Settings) instead of `localhost`.
+
+Set `VITE_API_BASE_URL` in `apps/web/.env.local` to
+`http://<LAN-IP>:8000/api`. Add the frontend origin to `CORS_ORIGINS` in
+`apps/api/.env`, for example:
+
+```env
+CORS_ORIGINS=["http://127.0.0.1:5173","http://<LAN-IP>:5173"]
+```
+
+Start the API from `apps/api` so it listens on the network:
+
+```bash
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Restart the web dev server after changing `.env.local`, then open
+`http://<LAN-IP>:5173` on your phone. Allow the development ports through your
+computer's firewall if prompted. Binding the API to `0.0.0.0` makes it
+reachable to devices on your network, so use this only on a trusted network.
+
 ## Frontend structure
 
 ```text

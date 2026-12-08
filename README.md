@@ -83,14 +83,16 @@ pnpm dependencies, start the web app with `pnpm --filter @todo/web dev`.
 
 ## Docker Compose
 
-After creating `apps/api/.env` from the example, start MongoDB and the API with:
+After creating `apps/api/.env` from the example, start MongoDB, the API, and
+the React web app with:
 
 ```bash
 docker compose up --build
 ```
 
-The API is available at `http://127.0.0.1:8000`; MongoDB data is stored in the
-named `mongo_data` volume.
+The web app is available at `http://127.0.0.1:5173`, the API at
+`http://127.0.0.1:8000`, and MongoDB data is stored in the named `mongo_data`
+volume. Stop the services with `docker compose down`.
 
 ## API endpoints
 

@@ -1,3 +1,5 @@
+from urllib.parse import parse_qs, urlsplit
+
 import certifi
 from app.core.config import settings
 from pymongo import MongoClient
@@ -6,11 +8,21 @@ from starlette.requests import Request
 
 
 def create_mongo_client() -> MongoClient:
+    uri = settings.mongo_uri
+    parsed_uri = urlsplit(uri)
+    uri_options = {
+        name.lower(): values for name, values in parse_qs(parsed_uri.query).items()
+    }
+    tls_options: dict[str, int | str] = {}
+    tls_setting = uri_options.get("tls", uri_options.get("ssl", ["false"]))[0]
+    if parsed_uri.scheme.lower() == "mongodb+srv" or tls_setting.lower() == "true":
+        tls_options["tlsCAFile"] = certifi.where()
+
     return MongoClient(
-        settings.mongo_uri,
-        tlsCAFile=certifi.where(),
+        uri,
         serverSelectionTimeoutMS=5000,
         connectTimeoutMS=5000,
+        **tls_options,
     )
 
 
